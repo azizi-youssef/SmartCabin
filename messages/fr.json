@@ -1534,7 +1534,6 @@
     "filterLabel": "Spécialités",
     "all": "Toutes",
     "otherSpecialty": "Autres spécialités",
-    "count": "{count, plural, one {# médecin} other {# médecins}}",
     "nextLabel": "Prochain créneau :",
     "nextToday": "aujourd'hui à {time}",
     "nextTomorrow": "demain à {time}",
@@ -1545,6 +1544,41 @@
     "seeClinic": "Voir le cabinet",
     "emptyTitle": "Aucun médecin n'est encore listé",
     "emptyBody": "Les cabinets choisissent d'apparaître dans l'annuaire. Si votre cabinet vous a donné un lien ou un QR code de réservation, utilisez-le.",
-    "note": "Seuls les cabinets qui l'ont choisi figurent ici. Les créneaux affichés sont mis à jour chaque minute et vérifiés au moment de la réservation. Aucune information médicale n'est demandée."
+    "note": "Seuls les cabinets qui l'ont choisi figurent ici. Les disponibilités sont recalculées toutes les deux minutes et vérifiées à nouveau au moment de la réservation. Aucune information médicale n'est demandée.",
+    "unknownSlot": "Disponibilités à consulter sur la page du cabinet.",
+    "searchLabel": "Rechercher un médecin",
+    "searchPlaceholder": "Nom du médecin, spécialité ou cabinet",
+    "searchSubmit": "Rechercher",
+    "filters": {
+      "city": "Ville",
+      "anyCity": "Toutes les villes",
+      "clinic": "Cabinet",
+      "anyClinic": "Tous les cabinets",
+      "availability": "Disponibilité",
+      "anyTime": "Peu importe",
+      "within": "{days, plural, one {Dans les 24 heures} other {Sous # jours}}",
+      "price": "Tarif",
+      "anyPrice": "Tous les tarifs",
+      "upTo": "Jusqu'à {price}",
+      "sort": "Trier par",
+      "sorts": {
+        "specialite": "Spécialité",
+        "nom": "Nom du médecin",
+        "dispo": "Premier créneau libre"
+      }
+    },
+    "results": "{count, plural, =0 {Aucun médecin} one {# médecin} other {# médecins}}",
+    "checkedAt": "Disponibilités vérifiées à {time}",
+    "errorTitle": "L'annuaire n'a pas pu être chargé",
+    "errorBody": "Réessayez dans un instant. Si le problème continue, contactez directement le cabinet.",
+    "noMatchTitle": "Aucun médecin ne correspond à votre recherche",
+    "noMatchBody": "Essayez un autre nom ou une autre spécialité, ou retirez un filtre.",
+    "pageEmptyTitle": "Cette page n'existe plus",
+    "firstPage": "Revenir à la première page",
+    "clearFilters": "Effacer la recherche et les filtres",
+    "pagination": "Pages de résultats",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "pageOf": "Page {page} sur {pages}"
   }
 }

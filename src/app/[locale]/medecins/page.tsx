@@ -1,17 +1,19 @@
-import { CalendarClock, MapPin, Stethoscope } from 'lucide-react';
+import { ChevronLeft, ChevronRight, SearchX, Stethoscope } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
-import { doctorDisplayName } from '@/modules/catalog/names';
-import { groupBySpecialty, relativeDay, specialtyFilter, type DirectoryDoctor } from '@/modules/directory/domain';
-import { loadDirectory } from '@/modules/directory/queries';
+import {
+  directoryHref, hasActiveFilters, lastChecked, pageCount, parseDirectoryFilters, sectionsOf, specialtyOptions,
+} from '@/modules/directory/domain';
+import { loadDirectoryFacets, searchDirectory } from '@/modules/directory/queries';
+import { DoctorCard } from '@/modules/directory/ui/doctor-card';
+import { DirectorySearch } from '@/modules/directory/ui/directory-search';
 import { getSessionState } from '@/shared/lib/auth/session';
 import { cn } from '@/shared/lib/cn';
-import { formatMoney, formatNumber, formatTime, formatWeekdayDay } from '@/shared/lib/format';
-import { addDays, localDay, today } from '@/shared/lib/time';
+import { formatNumber, formatTime } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
-import { EmptyState } from '@/shared/ui/states';
+import { EmptyState, ErrorState } from '@/shared/ui/states';
 
 import { Brand } from '../_components/brand';
 import { ServiceUnavailablePage } from '../_components/service-unavailable';
@@ -22,87 +24,111 @@ export async function generateMetadata() {
   return { title: t('title'), description: t('subtitle') };
 }
 
-type T = Awaited<ReturnType<typeof getTranslations>>;
-
-function NextSlot({ doctor, locale, t }: { doctor: DirectoryDoctor; locale: Locale; t: T }) {
-  if (!doctor.nextSlotAt) {
-    return <p className="text-small text-ink-muted">{t('directory.noSlot')}</p>;
-  }
-  const tz = doctor.clinicTimezone;
-  const local = today(tz);
-  const when = relativeDay(localDay(new Date(doctor.nextSlotAt), tz), local, addDays(local, 1));
-  const time = formatTime(locale, doctor.nextSlotAt, tz);
-  const label = when === 'today'
-    ? t('directory.nextToday', { time })
-    : when === 'tomorrow'
-      ? t('directory.nextTomorrow', { time })
-      : t('directory.nextOn', { date: formatWeekdayDay(locale, doctor.nextSlotAt, tz), time });
-  return (
-    <p className="flex items-center gap-1.5 text-small text-ink">
-      <CalendarClock aria-hidden className={cn('size-4 shrink-0', when ? 'text-success' : 'text-ink-subtle')} />
-      <span>
-        <span className="text-ink-muted">{t('directory.nextLabel')}</span>{' '}
-        <time dateTime={doctor.nextSlotAt} className="font-medium">{label}</time>
-      </span>
-    </p>
-  );
-}
-
-function DoctorCard({ doctor, locale, t }: { doctor: DirectoryDoctor; locale: Locale; t: T }) {
-  const name = doctorDisplayName(locale, doctor.name, doctor.nameAr);
-  const place = doctor.clinicAddress ? `${doctor.clinicAddress}, ${doctor.clinicCity}` : doctor.clinicCity;
-  return (
-    <article className="flex h-full flex-col gap-3 rounded-lg border border-line bg-surface p-4">
-      <div className="flex items-start gap-3">
-        <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-          <Stethoscope className="size-5" />
-        </span>
-        <div className="grid min-w-0 gap-0.5">
-          <h3 className="text-heading text-ink">{name}</h3>
-          <p className="text-small font-medium text-ink">{doctor.clinicName}</p>
-          <p className="flex items-start gap-1 text-small text-ink-muted">
-            <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-subtle" />
-            <span>{place}</span>
-          </p>
-        </div>
-      </div>
-      <NextSlot doctor={doctor} locale={locale} t={t} />
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-        {doctor.minPriceMad ? (
-          <span className="text-small text-ink-muted">
-            {t('directory.priceFrom')} <span className="tabular font-medium text-ink">{formatMoney(locale, doctor.minPriceMad)}</span>
-          </span>
-        ) : <span />}
-        <Button asChild variant={doctor.nextSlotAt ? 'primary' : 'secondary'}>
-          <Link href={`/c/${doctor.clinicSlug}?medecin=${doctor.id}`}>
-            {doctor.nextSlotAt ? t('directory.book') : t('directory.seeClinic')}
-            <span className="sr-only"> — {name}</span>
-          </Link>
-        </Button>
-      </div>
-    </article>
-  );
-}
-
 /**
- * Public doctor directory (BR-P-04): the doctors of the clinics that agreed to be listed,
- * grouped by specialty, each with the next free online slot and a link to book at that clinic.
- * Public profile data only, read anonymously and cached for a minute.
+ * Public doctor directory (BR-P-04): the doctors of the clinics that agreed to be listed, with
+ * search, filters, sorting and pages computed by the database (migration 0033). Availability
+ * comes from a background check, never from the doctor's account being active; the booking page
+ * always re-reads the real slots. Public profile data only.
  */
 export default async function DirectoryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations();
-  const [directory, session, query] = await Promise.all([loadDirectory(), getSessionState(), searchParams]);
-  if (directory.status !== 'ok') return <ServiceUnavailablePage />;
+  const filters = parseDirectoryFilters(await searchParams);
+  const [facets, results, session] = await Promise.all([loadDirectoryFacets(), searchDirectory(filters, locale), getSessionState()]);
+  if (facets.status === 'unavailable' || results.status === 'unavailable') return <ServiceUnavailablePage />;
   const signedInWithPhone = session.status === 'signed_in' && Boolean(session.session.phone);
 
-  const groups = groupBySpecialty(directory.data, locale, t('directory.otherSpecialty'));
-  const filter = specialtyFilter(query['specialite'], groups);
-  const shown = filter === null ? groups : groups.filter((g) => (g.code ?? 'autres') === filter);
+  const specialties = facets.status === 'ok' ? specialtyOptions(facets.data, locale, t('directory.otherSpecialty')) : [];
+  const listedTotal = facets.status === 'ok' ? facets.data.total : null;
   const chip = (active: boolean) => cn(
     'focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors',
     active ? 'border-primary bg-primary text-primary-fg' : 'border-line-strong bg-surface text-ink hover:bg-surface-sunken',
   );
+
+  let body;
+  if (results.status !== 'ok') {
+    body = (
+      <div className="rounded-lg border border-line bg-surface">
+        <ErrorState title={t('directory.errorTitle')} description={t('directory.errorBody')} />
+      </div>
+    );
+  } else if (listedTotal === 0) {
+    body = (
+      <div className="rounded-lg border border-line bg-surface">
+        <EmptyState icon={Stethoscope} title={t('directory.emptyTitle')} description={t('directory.emptyBody')} />
+      </div>
+    );
+  } else {
+    const { doctors, total } = results.data;
+    const pages = pageCount(total);
+    const sections = sectionsOf(doctors, filters.sort, locale, t('directory.otherSpecialty'));
+    const checked = lastChecked(doctors);
+    body = (
+      <section aria-labelledby="directory-results" className="grid gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="directory-results" className="text-heading text-ink" aria-live="polite">
+            {t('directory.results', { count: total })}
+          </h2>
+          {checked && doctors[0] ? (
+            <p className="text-caption text-ink-subtle">
+              {t('directory.checkedAt', { time: formatTime(locale, checked, doctors[0].clinicTimezone) })}
+            </p>
+          ) : null}
+        </div>
+
+        {doctors.length === 0 ? (
+          <div className="rounded-lg border border-line bg-surface">
+            <EmptyState
+              icon={SearchX}
+              title={filters.page > 1 && total > 0 ? t('directory.pageEmptyTitle') : t('directory.noMatchTitle')}
+              description={t('directory.noMatchBody')}
+              action={
+                <Button asChild variant="secondary">
+                  <Link href={filters.page > 1 && total > 0 ? directoryHref(filters, { page: 1 }) : '/medecins'}>
+                    {filters.page > 1 && total > 0 ? t('directory.firstPage') : t('directory.clearFilters')}
+                  </Link>
+                </Button>
+              }
+            />
+          </div>
+        ) : (
+          sections.map((s, i) => {
+            const id = s.code ? `specialty-${s.code}-${i}` : undefined;
+            return (
+              <section key={id ?? 'all'} aria-labelledby={id} aria-label={id ? undefined : t('directory.results', { count: total })} className="grid gap-3">
+                {s.label ? <h3 id={id} className="text-heading text-ink">{s.label}</h3> : null}
+                <ul className="grid gap-3 sm:grid-cols-2">
+                  {s.doctors.map((d) => (
+                    <li key={d.id}><DoctorCard doctor={d} locale={locale} t={t} /></li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })
+        )}
+
+        {pages > 1 ? (
+          <nav aria-label={t('directory.pagination')} className="flex items-center justify-between gap-2 border-t border-line pt-3">
+            {filters.page > 1 ? (
+              <Button asChild variant="secondary">
+                <Link href={directoryHref(filters, { page: filters.page - 1 })} rel="prev">
+                  <ChevronLeft aria-hidden className="flip-rtl size-4" />{t('directory.previous')}
+                </Link>
+              </Button>
+            ) : <span />}
+            <p className="text-small text-ink-muted">{t('directory.pageOf', { page: filters.page, pages })}</p>
+            {filters.page < pages ? (
+              <Button asChild variant="secondary">
+                <Link href={directoryHref(filters, { page: filters.page + 1 })} rel="next">
+                  {t('directory.next')}<ChevronRight aria-hidden className="flip-rtl size-4" />
+                </Link>
+              </Button>
+            ) : <span />}
+          </nav>
+        ) : null}
+      </section>
+    );
+  }
 
   return (
     <div className="min-h-dvh bg-canvas">
@@ -117,59 +143,50 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
           </div>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="mx-auto grid max-w-5xl gap-6 px-4 py-6">
+      <main id="main" tabIndex={-1} className="mx-auto grid max-w-5xl gap-5 px-4 py-6">
         <section aria-labelledby="directory-title" className="grid gap-1">
           <p className="text-small text-ink-muted">{t('directory.eyebrow')}</p>
           <h1 id="directory-title" className="text-title text-ink">{t('directory.title')}</h1>
           <p className="max-w-prose text-body text-ink-muted">{t('directory.subtitle')}</p>
         </section>
 
-        {groups.length === 0 ? (
-          <div className="rounded-lg border border-line bg-surface">
-            <EmptyState icon={Stethoscope} title={t('directory.emptyTitle')} description={t('directory.emptyBody')} />
-          </div>
-        ) : (
+        {listedTotal !== 0 ? (
           <>
-            <nav aria-label={t('directory.filterLabel')}>
-              <ul className="flex flex-wrap gap-2">
-                <li>
-                  <Link href="/medecins" className={chip(filter === null)} aria-current={filter === null ? 'page' : undefined}>
-                    {t('directory.all')}
-                    <span className="tabular opacity-80">{formatNumber(locale, directory.data.length)}</span>
-                  </Link>
-                </li>
-                {groups.map((g) => {
-                  const code = g.code ?? 'autres';
-                  return (
-                    <li key={code}>
-                      <Link href={`/medecins?specialite=${code}`} className={chip(filter === code)} aria-current={filter === code ? 'page' : undefined}>
-                        {g.label}
-                        <span className="tabular opacity-80">{formatNumber(locale, g.doctors.length)}</span>
+            <DirectorySearch
+              key={directoryHref(filters)}
+              filters={filters}
+              cities={facets.status === 'ok' ? facets.data.cities.map((c) => c.name) : []}
+              clinics={facets.status === 'ok' ? facets.data.clinics : []}
+            />
+            {specialties.length > 0 ? (
+              <nav aria-label={t('directory.filterLabel')}>
+                <ul className="flex flex-wrap gap-2">
+                  <li>
+                    <Link href={directoryHref(filters, { specialty: null })} className={chip(filters.specialty === null)} aria-current={filters.specialty === null ? 'page' : undefined}>
+                      {t('directory.all')}
+                      {listedTotal !== null ? <span className="tabular opacity-80">{formatNumber(locale, listedTotal)}</span> : null}
+                    </Link>
+                  </li>
+                  {specialties.map((s) => (
+                    <li key={s.code}>
+                      <Link href={directoryHref(filters, { specialty: s.code })} className={chip(filters.specialty === s.code)} aria-current={filters.specialty === s.code ? 'page' : undefined}>
+                        {s.label}
+                        <span className="tabular opacity-80">{formatNumber(locale, s.count)}</span>
                       </Link>
                     </li>
-                  );
-                })}
-              </ul>
-            </nav>
-
-            {shown.map((g) => {
-              const id = `specialty-${g.code ?? 'autres'}`;
-              return (
-                <section key={id} aria-labelledby={id} className="grid gap-3">
-                  <h2 id={id} className="flex items-baseline gap-2 text-heading text-ink">
-                    {g.label}
-                    <span className="text-small font-normal text-ink-muted">{t('directory.count', { count: g.doctors.length })}</span>
-                  </h2>
-                  <ul className="grid gap-3 sm:grid-cols-2">
-                    {g.doctors.map((d) => (
-                      <li key={d.id}><DoctorCard doctor={d} locale={locale} t={t} /></li>
-                    ))}
-                  </ul>
-                </section>
-              );
-            })}
+                  ))}
+                </ul>
+              </nav>
+            ) : null}
+            {hasActiveFilters(filters) ? (
+              <p>
+                <Link href="/medecins" className="focus-ring rounded-sm text-small font-medium text-accent hover:underline">{t('directory.clearFilters')}</Link>
+              </p>
+            ) : null}
           </>
-        )}
+        ) : null}
+
+        {body}
         <p className="text-caption text-ink-subtle">{t('directory.note')}</p>
       </main>
     </div>

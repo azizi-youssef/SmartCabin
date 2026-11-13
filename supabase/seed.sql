@@ -273,3 +273,9 @@ select k.kind, l.locale, 'draft-0', format('legal/%s/%s/draft-0.md', k.kind, l.l
 from (values ('terms_of_service'::public.legal_kind), ('privacy_policy'::public.legal_kind),
              ('clinic_dpa'::public.legal_kind), ('patient_privacy_notice'::public.legal_kind)) as k(kind)
 cross join (values ('fr'), ('ar')) as l(locale);
+
+-- ---------------------------------------------------------------------------
+-- Directory: compute the demo doctors' next free online slot now (migration 0033). Without
+-- pg_cron, run `select private.refresh_directory_availability();` again to refresh it.
+-- ---------------------------------------------------------------------------
+select private.refresh_directory_availability();

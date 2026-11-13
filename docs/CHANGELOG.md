@@ -4,6 +4,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Nothing has been releas
 
 ## [Unreleased]
 
+### Changed — Doctor directory: search, filters, pages, availability computed in the background (2026-11-13)
+
+Phase 3 of the patient portal plan; fixes analysis findings N1 and N2 (2026-11-13).
+
+- **Migration 0033 (`20261113003300_directory_search.sql`):**
+  - the next free online slot of each listed doctor is computed by a job every 2 minutes into `private.directory_availability`, never on an anonymous request. Before, `public_list_directory_doctors()` computed 14 days of slots for every listed doctor on each call (N1);
+  - `public_search_directory()` replaces it: text search without case or accents (Arabic diacritics and hamza forms folded too), specialty, city, clinic, price ceiling, "free within N days", sort by specialty, name or soonest slot, pages with a total. `public_directory_facets()` gives the filter values and counts;
+  - availability is `available`, `none` (checked, nothing in 14 days) or `unknown` (not checked recently): an active account never counts as available;
+  - listing rules (clinic consent, online booking open, bookable doctor and service) are still read live, so a doctor leaves the directory at once;
+  - `private.ensure_job_schedules()` creates or updates all eight scheduled jobs, idempotently, and reports what it could not schedule (N2). The migration runs it, and fills the availability cache once.
+- **Page `/medecins`:** search form and filters (GET, works without JavaScript), specialty links with counts, result count and time of the last check, sections per specialty or one list, pagination, loading skeleton, distinct empty states (nobody listed, no match, page out of range) and an error state. Cards show initials, specialty and the three availability wordings. The "view profile" action arrives with the doctor profile (phase 4).
+- **Seed:** refreshes the demo doctors' availability.
+- **Tests:** `tests/db/directory.test.ts` rewritten (13 tests: consent, public fields only, honest availability, live delisting, access, search, filters, sorting, pagination, parameter limits, facets, job batch order, text folding, job scheduling with and without pg_cron); `security-meta` public reads list updated; `src/modules/directory/directory.test.ts` (9 tests: address bar, links, sections, specialty order, initials).
+
 ### Fixed — SC-AUD-24: clinic times one hour late on the server (2026-11-13)
 
 - **Cause:** Morocco has been on UTC+0 for good since 20 September 2026 (IANA tzdata 2026c). Node.js 22.15 (tzdata 2025a) still applied UTC+1, so every time the server formatted was one hour late, and staff-entered time off was stored one hour early. PostgreSQL and browsers were already right.
