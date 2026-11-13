@@ -196,6 +196,10 @@ The clinic dashboard (`/w/<clinic>`) is built by role, from records only:
 - **"À traiter":** one list of links, most urgent first (danger, then warning, then info). Each item has an icon, a title and the consequence in one line. With nothing to do, it says so; it never shows a count of 0.
 - **"Files d'attente":** each doctor's day: status badge, waiting count, ticket in consultation, announced delay.
 - **"7 derniers jours":** each value with its change against the 7 days before. An arrow plus a sentence carries the meaning, colored by good or bad news (more no-shows is bad), never by direction alone. Without a comparable period, it says so rather than showing 0 %.
+- **Day progress:** under "Rendez-vous du jour", one 8px meter (teal fill on a lighter teal track, 3.5:1 between them) with its sentence ("4 terminés sur 10 attendus", cancellations excluded); the sentence carries the figures, the bar is hidden from assistive technology. A tone colors a figure only when it means something ("Terminés" is green only above 0).
+- **Next appointments:** the next expected patient (pending or confirmed, not someone already in the clinic) carries an accent "Suivant" badge and row; the section links to the full day (reception, or the doctor's console for a practitioner-only member) and says how many more come later. With none left, the empty state offers "Prendre un rendez-vous" to roles that may book.
+- **Order:** on small screens "À traiter" comes first, then the day, then the week; on wide screens the day takes the start column and "À traiter" and the week stack on the end side.
+- **Notes in panels** (nothing today, panel unavailable) share one look: icon, one line, inside the panel's frame.
 - **Loading:** each panel streams in on its own (`Suspense`), behind a placeholder of the same geometry, so a slow query never blocks the page.
 
 ### 5.7 Doctor directory and appointment progress

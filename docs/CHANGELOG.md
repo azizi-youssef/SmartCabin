@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Nothing has been releas
 
 ## [Unreleased]
 
+### Changed — Clinic dashboard design (2026-11-13)
+
+- **Day progress:** "Rendez-vous du jour" shows a thin meter and "x terminés sur y attendus" (cancellations excluded), from the same day records (`src/modules/dashboard/ui/day-progress.tsx`). `MetricStrip` metrics accept an `extra` figure.
+- **Figures:** the no-show hint is one short line instead of the formula (the formula stays on the analytics page); "Terminés" is green only when above 0.
+- **Next appointments:** the next expected patient is marked "Suivant" (accent badge and row); a "Voir toute la journée" link (reception, or the doctor's console for a practitioner-only member); "N autres rendez-vous plus tard aujourd'hui" when more than 8 remain; the empty state offers "Prendre un rendez-vous" to roles that may book.
+- **Layout:** "À traiter" first on small screens; on wide screens the day on the start side, "À traiter" and the week stacked on the end side. Panel notes (empty, unavailable) share one look with an icon.
+- **Verified:** typecheck, lint, 178 unit tests (3 new for the meter), production build; in the browser as the demo receptionist: French at 404 and 1,366 px, Arabic at 375 px (RTL, no overflow). Owner, accountant and doctor views were checked in the code only (their accounts need TOTP or another session).
+
 ### Changed — Doctor directory: search, filters, pages, availability computed in the background (2026-11-13)
 
 Phase 3 of the patient portal plan; fixes analysis findings N1 and N2 (2026-11-13).

@@ -1,4 +1,6 @@
-import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, CheckCircle2, CircleAlert, Info, Minus } from 'lucide-react';
+import {
+  AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, CheckCircle2, CircleAlert, Info, Minus, PlugZap, Users, type LucideIcon,
+} from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 
@@ -43,6 +45,16 @@ function PanelFrame({ title, action, children, labelledBy }: { title: string; ac
       </div>
       {children}
     </section>
+  );
+}
+
+/** One-line note in a panel's frame (empty or unavailable), with the same look everywhere. */
+function PanelNote({ icon: Icon = Info, children }: { icon?: LucideIcon; children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 rounded-lg border border-line bg-surface px-4 py-3 text-small text-ink-muted">
+      <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-subtle" />
+      <span>{children}</span>
+    </p>
   );
 }
 
@@ -152,7 +164,7 @@ export async function QueuePanel({ scope }: { scope: DashboardScope }) {
   if (queue.status !== 'ok') {
     return (
       <PanelFrame title={t('dashboard.queue.title')} labelledBy="queue-title" action={action}>
-        <p className="rounded-lg border border-line bg-surface px-4 py-3 text-small text-ink-muted">{t('dashboard.panelUnavailable')}</p>
+        <PanelNote icon={PlugZap}>{t('dashboard.panelUnavailable')}</PanelNote>
       </PanelFrame>
     );
   }
@@ -167,7 +179,7 @@ export async function QueuePanel({ scope }: { scope: DashboardScope }) {
   return (
     <PanelFrame title={t('dashboard.queue.title')} labelledBy="queue-title" action={action}>
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-line bg-surface px-4 py-3 text-small text-ink-muted">{t('dashboard.queue.empty')}</p>
+        <PanelNote icon={Users}>{t('dashboard.queue.empty')}</PanelNote>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
           <table className="w-full border-collapse text-body">
@@ -242,7 +254,7 @@ export async function WeekPanel({ scope }: { scope: DashboardScope }) {
   if (!a) {
     return (
       <PanelFrame title={t('dashboard.week.title')} labelledBy="week-title" action={action}>
-        <p className="rounded-lg border border-line bg-surface px-4 py-3 text-small text-ink-muted">{t('dashboard.panelUnavailable')}</p>
+        <PanelNote icon={PlugZap}>{t('dashboard.panelUnavailable')}</PanelNote>
       </PanelFrame>
     );
   }

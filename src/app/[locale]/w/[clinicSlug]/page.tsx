@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarPlus, ReceiptText, Users } from 'lucide-react';
+import { ArrowRight, CalendarDays, CalendarPlus, ReceiptText, Users } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 
@@ -12,10 +12,12 @@ import { centsToDecimal, decimalToCents } from '@/modules/billing/money';
 import { loadRevenue } from '@/modules/billing/queries';
 import { doctorDisplayName, localizedName } from '@/modules/catalog/names';
 import { loadCatalog } from '@/modules/catalog/queries';
+import { DayProgress, dayProgress } from '@/modules/dashboard/ui/day-progress';
 import { AttentionPanel, PanelSkeleton, QueuePanel, WeekPanel, type DashboardScope } from '@/modules/dashboard/ui/panels';
 import { can, loadWorkspace } from '@/modules/tenancy/workspace';
 import { formatLongDate, formatMoney, formatNumber, formatPercent, formatTime } from '@/shared/lib/format';
 import { requestNow, today } from '@/shared/lib/time';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { CellStack, DataTable, type Column } from '@/shared/ui/data-table';
 import { MetricStrip, PageHeader, Section, type Metric } from '@/shared/ui/layout';
@@ -87,18 +89,16 @@ export default async function DashboardPage({ params }: { params: Promise<{ clin
       ]
     : [];
 
-  const sidePanels = (unresolvedToday: number | null) => (
-    <div className="grid content-start gap-6">
-      <Suspense fallback={<PanelSkeleton title={t('dashboard.attention.title')} rows={3} />}>
-        <AttentionPanel scope={scope} unresolvedToday={unresolvedToday} />
-      </Suspense>
-      {can(ws, 'analytics.operational') ? (
-        <Suspense fallback={<PanelSkeleton title={t('dashboard.week.title')} rows={4} />}>
-          <WeekPanel scope={scope} />
-        </Suspense>
-      ) : null}
-    </div>
+  const attentionPanel = (unresolvedToday: number | null) => (
+    <Suspense fallback={<PanelSkeleton title={t('dashboard.attention.title')} rows={3} />}>
+      <AttentionPanel scope={scope} unresolvedToday={unresolvedToday} />
+    </Suspense>
   );
+  const weekPanel = can(ws, 'analytics.operational') ? (
+    <Suspense fallback={<PanelSkeleton title={t('dashboard.week.title')} rows={4} />}>
+      <WeekPanel scope={scope} />
+    </Suspense>
+  ) : null;
 
   // Roles without appointments (accountant): the day's money and what needs action.
   if (!seesAppointments || !appointments) {
@@ -107,8 +107,9 @@ export default async function DashboardPage({ params }: { params: Promise<{ clin
         {header}
         {moneyMetrics.length > 0 ? <MetricStrip label={t('dashboard.financeLabel')} metrics={moneyMetrics} /> : null}
         {revenue && revenue.status !== 'ok' ? <LoadFailure outcome={revenue} /> : null}
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          {sidePanels(null)}
+        <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
+          {attentionPanel(null)}
+          {weekPanel}
           {moneyMetrics.length === 0 ? (
             <div className="rounded-lg border border-line bg-surface">
               <EmptyState title={t('dashboard.noAppointmentsAccess')} description={t('dashboard.noAppointmentsAccessHint')} />
@@ -123,9 +124,16 @@ export default async function DashboardPage({ params }: { params: Promise<{ clin
   const summary = summarizeDay(appointments.data);
   const services = new Map(catalog.status === 'ok' ? catalog.data.services.map((s) => [s.id, localizedName(locale, s.nameFr, s.nameAr)]) : []);
   const now = requestNow().getTime();
-  const next = appointments.data
-    .filter((a) => (ACTIVE_STATUSES as readonly string[]).includes(a.status) && new Date(a.endsAt).getTime() > now)
-    .slice(0, 8);
+  const remaining = appointments.data
+    .filter((a) => (ACTIVE_STATUSES as readonly string[]).includes(a.status) && new Date(a.endsAt).getTime() > now);
+  const next = remaining.slice(0, 8);
+  const later = remaining.length - next.length;
+  // The next patient expected (not one already in the clinic): the accent marks them (palette: "next patient").
+  const nextUpId = next.find((a) => a.status === 'pending' || a.status === 'confirmed')?.id;
+  const progress = dayProgress(summary);
+  // The full day: the doctor's console for a practitioner-only member, otherwise reception.
+  const dayHref = ws.role === 'doctor' && ws.isPractitioner ? `${base}/doctor` : `${base}/reception`;
+  const canBook = writable && can(ws, 'appointments.book');
   // Confirmed, past the check-in grace, never checked in: to settle at reception (MD-09).
   const unresolvedToday = appointments.data.filter(
     (a) => a.status === 'confirmed' && new Date(a.startsAt).getTime() + (grace ?? 15) * 60_000 < now,
@@ -137,12 +145,15 @@ export default async function DashboardPage({ params }: { params: Promise<{ clin
     {
       id: 'time',
       header: t('columns.time'),
-      className: 'w-20',
+      className: 'w-32',
       cell: (a) => (
-        <Link href={`${base}/appointments/${a.id}`} className="focus-ring rounded-sm font-medium text-accent hover:underline">
-          <time dateTime={a.startsAt} className="tabular">{formatTime(locale, a.startsAt, tz)}</time>
-          <span className="sr-only"> — {t('appointment.open')}</span>
-        </Link>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <Link href={`${base}/appointments/${a.id}`} className="focus-ring rounded-sm font-medium text-accent hover:underline">
+            <time dateTime={a.startsAt} className="tabular">{formatTime(locale, a.startsAt, tz)}</time>
+            <span className="sr-only"> — {t('appointment.open')}</span>
+          </Link>
+          {a.id === nextUpId ? <Badge tone="accent">{t('dashboard.nextBadge')}</Badge> : null}
+        </span>
       ),
     },
     {
@@ -162,10 +173,15 @@ export default async function DashboardPage({ params }: { params: Promise<{ clin
       <MetricStrip
         label={t('dashboard.metricsLabel')}
         metrics={[
-          { id: 'total', label: t('dashboard.total'), value: formatNumber(locale, summary.total) },
+          {
+            id: 'total',
+            label: t('dashboard.total'),
+            value: formatNumber(locale, summary.total),
+            extra: <DayProgress {...progress} label={t('dashboard.dayProgress', { done: progress.done, expected: progress.expected })} className="mt-1" />,
+          },
           { id: 'upcoming', label: t('dashboard.upcoming'), value: formatNumber(locale, summary.upcoming) },
           { id: 'in-clinic', label: t('dashboard.inClinic'), value: formatNumber(locale, summary.inClinic) },
-          { id: 'completed', label: t('dashboard.completed'), value: formatNumber(locale, summary.completed), tone: 'success' },
+          { id: 'completed', label: t('dashboard.completed'), value: formatNumber(locale, summary.completed), tone: summary.completed > 0 ? 'success' : 'default' },
           { id: 'cancelled', label: t('dashboard.cancelled'), value: formatNumber(locale, summary.cancelled) },
           {
             id: 'no-show',
@@ -177,15 +193,44 @@ export default async function DashboardPage({ params }: { params: Promise<{ clin
           ...moneyMetrics,
         ]}
       />
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="grid content-start gap-6">
-          <Section id="next" title={t('dashboard.nextTitle')}>
+      {/* Small screens: what needs action first, then the day, then the week. Wide screens: the day on
+          the start side, "À traiter" and the week stacked on the end side. */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:items-start">
+        <div className="xl:col-start-2 xl:row-start-1">{attentionPanel(unresolvedToday)}</div>
+        <div className="grid content-start gap-6 xl:col-start-1 xl:row-span-2 xl:row-start-1">
+          <Section
+            id="next"
+            title={t('dashboard.nextTitle')}
+            actions={
+              <Link href={dayHref} className="focus-ring inline-flex items-center gap-1 rounded-sm text-small font-medium text-accent hover:underline">
+                {t('dashboard.seeDay')}
+                <ArrowRight aria-hidden className="size-3.5 flip-rtl" />
+              </Link>
+            }
+          >
             <DataTable
               caption={t('dashboard.nextTitle')}
               columns={columns}
               rows={next}
               getRowId={(a) => a.id}
-              empty={<EmptyState icon={CalendarDays} title={t('dashboard.nextEmpty')} description={can(ws, 'appointments.book') ? t('dashboard.nextEmptyHint') : undefined} />}
+              rowClassName={(a) => (a.id === nextUpId ? 'bg-accent-soft/60' : undefined)}
+              footer={later > 0 ? (
+                <Link href={dayHref} className="focus-ring rounded-sm hover:text-accent hover:underline">
+                  {t('dashboard.moreToday', { count: later })}
+                </Link>
+              ) : undefined}
+              empty={
+                <EmptyState
+                  icon={CalendarDays}
+                  title={t('dashboard.nextEmpty')}
+                  description={canBook ? t('dashboard.nextEmptyHint') : undefined}
+                  action={canBook ? (
+                    <Button asChild variant="secondary" size="sm">
+                      <Link href={`${base}/reception`}><CalendarPlus aria-hidden />{t('dashboard.actions.book')}</Link>
+                    </Button>
+                  ) : undefined}
+                />
+              }
             />
           </Section>
           {can(ws, 'queue.view') ? (
@@ -194,7 +239,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ clin
             </Suspense>
           ) : null}
         </div>
-        {sidePanels(unresolvedToday)}
+        {weekPanel ? <div className="xl:col-start-2 xl:row-start-2">{weekPanel}</div> : null}
       </div>
     </>
   );

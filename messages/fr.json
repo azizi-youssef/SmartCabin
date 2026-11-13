@@ -217,7 +217,7 @@
     "completed": "Terminés",
     "cancelled": "Annulés",
     "noShowRate": "Taux d'absence",
-    "noShowRateHint": "Absents / (terminés + absents + partis avant la consultation), hors sans rendez-vous",
+    "noShowRateHint": "Sur les rendez-vous terminés ou manqués",
     "scopeOwn": "Vos rendez-vous uniquement (rôle médecin).",
     "nextTitle": "Prochains rendez-vous",
     "nextEmpty": "Plus aucun rendez-vous prévu aujourd'hui.",
@@ -293,7 +293,11 @@
       "points": "{value} pt",
       "noBase": "pas de période précédente comparable",
       "note": "Mêmes définitions que la page Statistiques ; « — » quand ce n'est pas mesurable."
-    }
+    },
+    "dayProgress": "{done, plural, one {# terminé} other {# terminés}} sur {expected, plural, one {# attendu} other {# attendus}}",
+    "nextBadge": "Suivant",
+    "seeDay": "Voir toute la journée",
+    "moreToday": "{count, plural, one {# autre rendez-vous plus tard aujourd'hui} other {# autres rendez-vous plus tard aujourd'hui}}"
   },
   "reception": {
     "title": "Accueil",

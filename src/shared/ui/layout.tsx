@@ -73,6 +73,8 @@ export interface Metric {
   label: ReactNode;
   value: ReactNode;
   hint?: ReactNode;
+  /** A small figure under the value (e.g. a progress meter); it must repeat nothing the value says. */
+  extra?: ReactNode;
   tone?: 'default' | 'success' | 'warning' | 'danger';
 }
 
@@ -99,6 +101,7 @@ export function MetricStrip({ metrics, label }: { metrics: Metric[]; label: stri
         <div key={m.id} className="-mb-px -me-px grid content-start gap-1 border-b border-e border-line px-4 py-3">
           <dt className="text-small text-ink-muted">{m.label}</dt>
           <dd className={cn('tabular text-display', metricTone[m.tone ?? 'default'])}>{m.value}</dd>
+          {m.extra ? <dd>{m.extra}</dd> : null}
           {m.hint ? <dd className="text-caption text-ink-subtle">{m.hint}</dd> : null}
         </div>
       ))}
