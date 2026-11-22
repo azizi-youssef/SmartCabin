@@ -16,6 +16,12 @@ import {
   type CreatePatientInput,
   type UpdatePatientInput,
 } from './schemas';
+import {
+  consultationNoteSchema,
+  medicalHistorySchema,
+  type ConsultationNoteInput,
+  type MedicalHistoryInput,
+} from './medical-schemas';
 
 const CONSENT_VERSION = 'v1';
 
@@ -123,4 +129,60 @@ export async function findPatients(clinicSlug: string, query: string): Promise<A
       .slice(0, 8)
       .map((p) => ({ id: p.id, label: `${p.firstName} ${p.lastName}`, fileNumber: p.fileNumber })),
   };
+}
+
+export async function savePatientMedicalHistory(
+  clinicSlug: string,
+  patientId: string,
+  input: MedicalHistoryInput
+): Promise<ActionResult> {
+  const parsed = medicalHistorySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, code: 'VALIDATION_FAILED' };
+  const workspace = await loadWorkspace(clinicSlug);
+  if (workspace.status !== 'ok') return { ok: false, code: workspace.status === 'unavailable' ? 'UNAVAILABLE' : 'FORBIDDEN' };
+  const supabase = await getSupabase();
+  if (!supabase) return { ok: false, code: 'UNAVAILABLE' };
+
+  const { error } = await supabase.from('patient_medical_history').upsert({
+    clinic_id: workspace.workspace.clinic.id,
+    patient_id: patientId,
+    blood_group: parsed.data.bloodGroup,
+    allergies: parsed.data.allergies || null,
+    chronic_conditions: parsed.data.chronicConditions || null,
+    surgical_history: parsed.data.surgicalHistory || null,
+    family_history: parsed.data.familyHistory || null,
+    current_medication: parsed.data.currentMedication || null,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'clinic_id,patient_id' });
+
+  return error ? { ok: false, code: toErrorCode(error) } : { ok: true, data: undefined };
+}
+
+export async function addPatientConsultationNote(
+  clinicSlug: string,
+  patientId: string,
+  input: ConsultationNoteInput
+): Promise<ActionResult> {
+  const parsed = consultationNoteSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, code: 'VALIDATION_FAILED' };
+  const workspace = await loadWorkspace(clinicSlug);
+  if (workspace.status !== 'ok') return { ok: false, code: workspace.status === 'unavailable' ? 'UNAVAILABLE' : 'FORBIDDEN' };
+  const supabase = await getSupabase();
+  if (!supabase) return { ok: false, code: 'UNAVAILABLE' };
+
+  const { error } = await supabase.from('patient_consultation_notes').insert({
+    clinic_id: workspace.workspace.clinic.id,
+    patient_id: patientId,
+    appointment_id: parsed.data.appointmentId || null,
+    doctor_id: parsed.data.doctorId,
+    chief_complaint: parsed.data.chiefComplaint,
+    clinical_examination: parsed.data.clinicalExamination || null,
+    diagnosis: parsed.data.diagnosis || null,
+    prescription: parsed.data.prescription || null,
+    recommendations: parsed.data.recommendations || null,
+    consultation_date: parsed.data.consultationDate || new Date().toISOString(),
+    created_by: workspace.workspace.session.userId,
+  });
+
+  return error ? { ok: false, code: toErrorCode(error) } : { ok: true, data: undefined };
 }

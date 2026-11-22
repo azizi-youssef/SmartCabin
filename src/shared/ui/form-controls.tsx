@@ -43,7 +43,7 @@ export function Checkbox({
     <label className={cn('flex cursor-pointer items-start gap-2.5 text-body text-ink', className)}>
       <input
         type="checkbox"
-        className="focus-ring mt-0.5 size-4 shrink-0 cursor-pointer rounded-sm border-line-strong accent-[var(--sc-teal-600)]"
+        className="focus-ring mt-0.5 size-4 shrink-0 cursor-pointer rounded-sm border-line-strong accent-accent"
         {...props}
       />
       <span className="grid gap-0.5">

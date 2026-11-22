@@ -90,6 +90,13 @@ export function formatDateTime(locale: Locale, date: Date | string, timeZone: st
   }).format(new Date(date));
 }
 
+/** Name of an ISO weekday (1 = Monday … 7 = Sunday): "lundi", "الاثنين". */
+export function formatWeekdayName(locale: Locale, isoWeekday: number, style: 'long' | 'short' = 'long'): string {
+  // 2024-01-01 was a Monday.
+  const date = new Date(Date.UTC(2024, 0, isoWeekday, 12));
+  return new Intl.DateTimeFormat(intlLocale(locale), { weekday: style, timeZone: 'UTC' }).format(date);
+}
+
 /** Formats a local calendar day ("2026-11-23") without time-zone drift. */
 export function formatLocalDay(locale: Locale, day: string, style: 'long' | 'short' = 'long'): string {
   const [y, m, d] = day.split('-').map(Number);

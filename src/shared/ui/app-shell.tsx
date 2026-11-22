@@ -111,7 +111,7 @@ export function AppShell({ brand, groups, navLabel, topbar, sidebarFooter, banne
                         active && 'bg-nav-active font-medium text-nav-ink-active',
                       )}
                     >
-                      {active ? <span aria-hidden className="absolute inset-y-1.5 start-0 w-0.5 rounded-full bg-[var(--sc-teal-500)]" /> : null}
+                      {active ? <span aria-hidden className="absolute inset-y-1.5 start-0 w-0.5 rounded-full bg-focus" /> : null}
                       <Icon aria-hidden className="size-4 shrink-0" />
                       <span className="truncate">{item.label}</span>
                     </Link>

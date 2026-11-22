@@ -3,11 +3,11 @@ import { getLocale, getTranslations } from 'next-intl/server';
 
 import { Link } from '@/i18n/navigation';
 import { DEFAULT_TIME_ZONE, type Locale } from '@/i18n/routing';
-import { loadPlatformClinics, loadPlatformOverview, nextClinicStatuses, type ClinicOverview, type PlatformClinic } from '@/modules/platform';
+import { loadPlatformClinics, loadPlatformOverview, loadPlatformPlans, nextClinicStatuses, type ClinicOverview, type PlatformClinic } from '@/modules/platform';
 import { ClinicStatusActions } from '@/modules/platform/ui/clinic-status-actions';
 import { SUBSCRIPTION_TONE } from '@/modules/subscriptions/domain';
 import type { ClinicStatus } from '@/modules/tenancy/workspace';
-import { formatNumber, formatShortDate } from '@/shared/lib/format';
+import { formatMoney, formatNumber, formatShortDate } from '@/shared/lib/format';
 import { Badge, type BadgeTone } from '@/shared/ui/badge';
 import { CellStack, DataTable, type Column } from '@/shared/ui/data-table';
 import { MetricStrip, PageHeader } from '@/shared/ui/layout';
@@ -32,7 +32,7 @@ const CLINIC_TONE: Record<ClinicStatus, BadgeTone> = {
 export default async function PlatformPage() {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations();
-  const [clinics, overview] = await Promise.all([loadPlatformClinics(), loadPlatformOverview()]);
+  const [clinics, overview, plans] = await Promise.all([loadPlatformClinics(), loadPlatformOverview(), loadPlatformPlans()]);
   const header = <PageHeader title={t('platform.title')} description={t('platform.subtitle')} />;
 
   if (clinics.status === 'unavailable') {
@@ -51,8 +51,18 @@ export default async function PlatformPage() {
 
   const rows = clinics.data;
   const counts: ReadonlyMap<string, ClinicOverview> = overview.status === 'ok' ? overview.data : new Map();
+  const planPrices = new Map(plans.status === 'ok' ? plans.data.map((p) => [p.code, Number(p.monthlyPriceMad)]) : []);
   const countBy = (s: ClinicStatus) => rows.filter((c) => c.status === s).length;
   const openRequests = [...counts.values()].filter((o) => o.openRequestPlanCode).length;
+
+  // SaaS MRR computation: sum of monthly prices for all currently active subscriptions
+  const mrrTotal = [...counts.values()].reduce((acc, o) => {
+    if (o.subscriptionStatus === 'active' && o.planCode) {
+      const price = planPrices.get(o.planCode) ?? 0;
+      return acc + price;
+    }
+    return acc;
+  }, 0);
   const columns: Column<PlatformClinic>[] = [
     {
       id: 'clinic',
@@ -115,7 +125,7 @@ export default async function PlatformPage() {
           { id: 'total', label: t('platform.total'), value: formatNumber(locale, rows.length) },
           { id: 'review', label: t('platform.toReview'), value: formatNumber(locale, countBy('pending_approval')), tone: countBy('pending_approval') > 0 ? 'warning' : 'default' },
           { id: 'active', label: t('platform.active'), value: formatNumber(locale, countBy('active')) },
-          { id: 'suspended', label: t('platform.suspended'), value: formatNumber(locale, countBy('suspended')) },
+          { id: 'mrr', label: locale === 'ar' ? 'الإيراد الشهري (MRR)' : 'MRR SaaS', value: formatMoney(locale, mrrTotal.toFixed(2)), tone: 'success', hint: locale === 'ar' ? 'الاشتراكات النشطة' : 'Abonnements actifs' },
           { id: 'requests', label: t('platform.requests'), value: formatNumber(locale, openRequests), tone: openRequests > 0 ? 'warning' : 'default' },
         ]}
       />

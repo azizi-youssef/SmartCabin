@@ -182,3 +182,107 @@ export function lastChecked(doctors: readonly DirectoryDoctor[]): string | null 
   for (const d of doctors) if (d.checkedAt && (!latest || d.checkedAt > latest)) latest = d.checkedAt;
   return latest;
 }
+
+/* ---------------------------------------------------------------------------
+ * Doctor profile (/medecins/<id>, migration 0034) and its availability calendar.
+ * ------------------------------------------------------------------------- */
+
+export interface ProfileService {
+  id: string;
+  nameFr: string;
+  nameAr: string | null;
+  durationMinutes: number;
+  /** Decimal string, MAD. */
+  priceMad: string;
+}
+
+export interface DoctorProfile {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  specialtyCode: string | null;
+  specialtyFr: string | null;
+  specialtyAr: string | null;
+  clinicSlug: string;
+  clinicName: string;
+  clinicCity: string;
+  clinicAddress: string | null;
+  clinicPhone: string | null;
+  clinicTimezone: string;
+  /** Services open to online booking, cheapest first. */
+  services: ProfileService[];
+  /** Windows of the schedule that applies today; ISO weekdays (1 = Monday). */
+  weeklyHours: Array<{ weekday: number; start: string; end: string }>;
+}
+
+/** The calendar covers what the booking page may offer: today and the 13 days after. */
+export const CALENDAR_DAYS = 14;
+
+/** Every day of the window, in order, with its free slots (an empty list when there are none). */
+export function calendarDays(
+  slots: readonly string[],
+  timeZone: string,
+  from: string,
+  count = CALENDAR_DAYS,
+): Array<{ day: string; slots: string[] }> {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const byDay = new Map<string, string[]>();
+  for (const s of [...slots].sort((a, b) => new Date(a).getTime() - new Date(b).getTime())) {
+    const day = fmt.format(new Date(s));
+    byDay.set(day, [...(byDay.get(day) ?? []), s]);
+  }
+  return Array.from({ length: count }, (_, i) => {
+    const day = shiftLocalDay(from, i);
+    return { day, slots: byDay.get(day) ?? [] };
+  });
+}
+
+/** The day to show: the one asked for when it is in the window, otherwise the first day with a free slot. */
+export function pickDay(days: ReadonlyArray<{ day: string; slots: readonly string[] }>, wanted: string | null): string | null {
+  if (wanted && days.some((d) => d.day === wanted)) return wanted;
+  return days.find((d) => d.slots.length > 0)?.day ?? days[0]?.day ?? null;
+}
+
+/** All seven weekdays from Monday, each with its windows (none = not working that day). */
+export function hoursByWeekday(hours: DoctorProfile['weeklyHours']): Array<{ weekday: number; windows: Array<{ start: string; end: string }> }> {
+  return [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+    weekday,
+    windows: hours.filter((h) => h.weekday === weekday).map(({ start, end }) => ({ start, end })),
+  }));
+}
+
+/** The profile's address-bar choices: a service the doctor offers online, and a day (YYYY-MM-DD). */
+export function parseProfileParams(
+  params: Record<string, string | string[] | undefined>,
+  services: readonly ProfileService[],
+): { serviceId: string | null; day: string | null } {
+  const service = first(params['service']);
+  const day = first(params['jour']);
+  return {
+    serviceId: services.find((s) => s.id === service)?.id ?? services[0]?.id ?? null,
+    day: day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null,
+  };
+}
+
+/** The clinic's booking page with the doctor, and optionally the service and the slot, chosen. */
+export function bookingHref(clinicSlug: string, doctorId: string, serviceId?: string | null, slot?: string | null): string {
+  const params = new URLSearchParams({ medecin: doctorId });
+  if (serviceId) params.set('service', serviceId);
+  if (slot) params.set('creneau', slot);
+  return `/c/${clinicSlug}?${params.toString()}`;
+}
+
+/** Link to a doctor's profile, keeping the chosen service and day. */
+export function profileHref(doctorId: string, change: { serviceId?: string | null; day?: string | null } = {}): string {
+  const params = new URLSearchParams();
+  if (change.serviceId) params.set('service', change.serviceId);
+  if (change.day) params.set('jour', change.day);
+  const query = params.toString();
+  return query ? `/medecins/${doctorId}?${query}` : `/medecins/${doctorId}`;
+}
+
+function shiftLocalDay(day: string, n: number): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}

@@ -77,7 +77,21 @@ export default async function DashboardPage({ params }: { params: Promise<{ clin
       ) : null}
     </>
   );
-  const header = <PageHeader title={t('dashboard.title')} meta={formatLongDate(locale, new Date(), tz)} actions={actions} />;
+  const header = (
+    <PageHeader
+      title={t('dashboard.title')}
+      meta={
+        <div className="flex flex-wrap items-center gap-2">
+          <span>{formatLongDate(locale, new Date(), tz)}</span>
+          <span aria-hidden="true" className="text-line-strong">•</span>
+          <span className="text-caption font-medium text-teal-700 bg-teal-50 border border-teal-200/80 rounded-full px-2.5 py-0.5">
+            {ws.clinic.displayName}
+          </span>
+        </div>
+      }
+      actions={actions}
+    />
+  );
 
   // The day's money (K7, billing's definition): today, and net since the 1st of the month.
   const todayRevenue = revenue?.status === 'ok' ? revenue.data.find((d) => d.day === day) : undefined;
@@ -177,20 +191,22 @@ export default async function DashboardPage({ params }: { params: Promise<{ clin
             id: 'total',
             label: t('dashboard.total'),
             value: formatNumber(locale, summary.total),
+            href: dayHref,
             extra: <DayProgress {...progress} label={t('dashboard.dayProgress', { done: progress.done, expected: progress.expected })} className="mt-1" />,
           },
-          { id: 'upcoming', label: t('dashboard.upcoming'), value: formatNumber(locale, summary.upcoming) },
-          { id: 'in-clinic', label: t('dashboard.inClinic'), value: formatNumber(locale, summary.inClinic) },
-          { id: 'completed', label: t('dashboard.completed'), value: formatNumber(locale, summary.completed), tone: summary.completed > 0 ? 'success' : 'default' },
-          { id: 'cancelled', label: t('dashboard.cancelled'), value: formatNumber(locale, summary.cancelled) },
+          { id: 'upcoming', label: t('dashboard.upcoming'), value: formatNumber(locale, summary.upcoming), href: dayHref },
+          { id: 'in-clinic', label: t('dashboard.inClinic'), value: formatNumber(locale, summary.inClinic), href: `${base}/reception` },
+          { id: 'completed', label: t('dashboard.completed'), value: formatNumber(locale, summary.completed), tone: summary.completed > 0 ? 'success' : 'default', href: dayHref },
+          { id: 'cancelled', label: t('dashboard.cancelled'), value: formatNumber(locale, summary.cancelled), href: dayHref },
           {
             id: 'no-show',
             label: t('dashboard.noShowRate'),
             value: summary.noShowRate === null ? '—' : formatPercent(locale, summary.noShowRate),
             hint: t('dashboard.noShowRateHint'),
             tone: summary.noShowRate !== null && summary.noShowRate > 0.15 ? 'danger' : 'default',
+            href: can(ws, 'analytics.operational') ? `${base}/analytics` : undefined,
           },
-          ...moneyMetrics,
+          ...moneyMetrics.map((m) => ({ ...m, href: `${base}/billing` })),
         ]}
       />
       {/* Small screens: what needs action first, then the day, then the week. Wide screens: the day on

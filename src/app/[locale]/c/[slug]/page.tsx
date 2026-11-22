@@ -1,6 +1,7 @@
 import { MapPin, Phone } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { z } from 'zod';
 
 import { Link } from '@/i18n/navigation';
 import { loadPublicClinic } from '@/modules/portal/booking';
@@ -31,8 +32,12 @@ export default async function ClinicBookingPage({ params, searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug } = await params;
-  // ?medecin=<id> (from the doctor directory) preselects that doctor when the clinic offers them.
-  const wanted = (await searchParams)['medecin'];
+  // ?medecin=<id>&service=<id>&creneau=<instant> (from the directory or a doctor's profile) preselect
+  // what the clinic offers; the slot is selected only if it is still free.
+  const query = await searchParams;
+  const wanted = query['medecin'];
+  const wantedService = query['service'];
+  const wantedSlot = query['creneau'];
   const t = await getTranslations();
   if (!/^[a-z0-9][a-z0-9-]{1,80}$/.test(slug)) notFound();
   const [clinic, session] = await Promise.all([loadPublicClinic(slug), getSessionState()]);
@@ -44,6 +49,12 @@ export default async function ClinicBookingPage({ params, searchParams }: {
   const c = clinic.data;
   const signedInWithPhone = session.status === 'signed_in' && Boolean(session.session.phone);
   const initialDoctorId = typeof wanted === 'string' ? c.offerings.find((o) => o.doctorId === wanted)?.doctorId : undefined;
+  const initialServiceId = initialDoctorId && typeof wantedService === 'string'
+    ? c.offerings.find((o) => o.doctorId === initialDoctorId && o.serviceId === wantedService)?.serviceId
+    : undefined;
+  const initialSlot = initialServiceId && typeof wantedSlot === 'string' && z.iso.datetime({ offset: true }).safeParse(wantedSlot).success
+    ? wantedSlot
+    : undefined;
 
   return (
     <div className="min-h-dvh bg-canvas">
@@ -77,6 +88,8 @@ export default async function ClinicBookingPage({ params, searchParams }: {
             today={today(c.timezone)}
             signedIn={signedInWithPhone}
             initialDoctorId={initialDoctorId}
+            initialServiceId={initialServiceId}
+            initialSlot={initialSlot}
           />
         ) : (
           <div className="rounded-lg border border-line bg-surface">

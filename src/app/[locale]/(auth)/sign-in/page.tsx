@@ -32,10 +32,14 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="relative flex min-h-dvh flex-col justify-between bg-canvas">
-      {/* Halo lumineux d'ambiance très doux et discret en arrière-plan */}
+      {/* Halo lumineux renforcé + cercle décoratif subtil */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-96 bg-gradient-to-b from-teal-500/[0.04] via-transparent to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-gradient-to-b from-teal-500/[0.07] via-teal-400/[0.02] to-transparent"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-32 start-1/2 -translate-x-1/2 size-[600px] rounded-full bg-teal-400/[0.04] blur-3xl"
       />
 
       {/* Barre de navigation supérieure */}
@@ -53,14 +57,14 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       {/* Zone centrale : Carte de connexion centrée */}
       <main id="main" className="relative z-10 my-auto flex flex-1 items-center justify-center px-4 py-8 sm:py-12">
         <div className="w-full max-w-[460px]">
-          {/* Carte principale */}
-          <div className="rounded-2xl border border-line bg-surface p-7 sm:p-9 shadow-lg shadow-slate-200/50">
+          {/* Carte principale — ombre plus profonde + légère blur sur bord */}
+          <div className="rounded-2xl border border-line/70 bg-surface p-7 sm:p-9 shadow-xl shadow-slate-200/60 ring-1 ring-black/[0.03]">
             {/* Titre et Sous-titre */}
-            <div className="mb-6 grid gap-1.5">
-              <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[26px]">
+            <div className="mb-7 grid gap-2">
+              <h1 className="text-[1.6rem] font-bold tracking-tight text-ink leading-tight sm:text-[1.75rem]">
                 {isArabic ? 'تسجيل الدخول إلى عيادتك' : 'Connexion à votre clinique'}
               </h1>
-              <p className="text-body text-ink-muted">
+              <p className="text-body text-ink-muted leading-relaxed">
                 {isArabic
                   ? 'الوصول إلى جدول المواعيد، ملفات المرضى، ونظام سمارت فلو.'
                   : 'Accédez à votre agenda, vos dossiers patients et la file d’attente SmartFlow.'}
@@ -148,20 +152,18 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       </main>
 
       {/* Footer de réassurance & conformité */}
-      <footer className="relative z-10 w-full px-6 py-6 sm:px-10">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-6 gap-y-2 text-caption text-ink-subtle">
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck className="size-4 text-accent" />
+      <footer className="relative z-10 w-full px-6 py-5 sm:px-10">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-5 gap-y-2">
+          <div className="flex items-center gap-1.5 rounded-full border border-line/60 bg-surface/70 px-3 py-1 text-caption text-ink-subtle backdrop-blur-sm">
+            <ShieldCheck className="size-3.5 text-accent" />
             <span>{isArabic ? 'بيانات طبية محمية ومعزولة' : 'Données médicales isolées'}</span>
           </div>
-          <span aria-hidden className="hidden sm:inline text-line-strong">•</span>
-          <div className="flex items-center gap-1.5">
-            <Lock className="size-3.5 text-accent" />
+          <div className="flex items-center gap-1.5 rounded-full border border-line/60 bg-surface/70 px-3 py-1 text-caption text-ink-subtle backdrop-blur-sm">
+            <Lock className="size-3 text-accent" />
             <span>{isArabic ? 'مطابق لمعايير CNDP المغرب' : 'Conforme CNDP Maroc'}</span>
           </div>
-          <span aria-hidden className="hidden sm:inline text-line-strong">•</span>
-          <div className="flex items-center gap-1.5">
-            <Activity className="size-3.5 text-accent" />
+          <div className="flex items-center gap-1.5 rounded-full border border-line/60 bg-surface/70 px-3 py-1 text-caption text-ink-subtle backdrop-blur-sm">
+            <Activity className="size-3 text-accent" />
             <span>{isArabic ? 'جاهزية 99.9%' : 'Haute disponibilité'}</span>
           </div>
         </div>

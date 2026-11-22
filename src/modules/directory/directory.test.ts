@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { formatWeekdayName } from '@/shared/lib/format';
+
 import {
-  DEFAULT_FILTERS, directoryHref, doctorInitials, hasActiveFilters, lastChecked, pageCount, parseDirectoryFilters,
-  relativeDay, sectionsOf, specialtyOptions, type DirectoryDoctor, type DirectoryFacets,
+  bookingHref, calendarDays, DEFAULT_FILTERS, directoryHref, doctorInitials, hasActiveFilters, hoursByWeekday, lastChecked, pageCount,
+  parseDirectoryFilters, parseProfileParams, pickDay, profileHref, relativeDay, sectionsOf, specialtyOptions, type DirectoryDoctor,
+  type DirectoryFacets,
 } from './domain';
 
 function doctor(id: string, over: Partial<DirectoryDoctor> = {}): DirectoryDoctor {
@@ -114,5 +117,63 @@ describe('directory layout', () => {
     expect(lastChecked([
       doctor('A', { checkedAt: '2026-11-13T10:00:00+00:00' }), doctor('B', { checkedAt: '2026-11-13T10:02:00+00:00' }), doctor('C'),
     ])).toBe('2026-11-13T10:02:00+00:00');
+  });
+});
+
+describe('doctor profile helpers', () => {
+  const services = [
+    { id: '11111111-1111-4111-8111-111111111111', nameFr: 'Consultation', nameAr: null, durationMinutes: 20, priceMad: '200.00' },
+    { id: '22222222-2222-4222-8222-222222222222', nameFr: 'ECG', nameAr: null, durationMinutes: 30, priceMad: '300.00' },
+  ];
+
+  it('lays out every day of the window, in the clinic calendar, empty days included', () => {
+    // Casablanca is UTC+0 since 2026-09-20: 23:30 UTC on the 17th is still the 17th.
+    const days = calendarDays(
+      ['2026-11-18T09:20:00+00:00', '2026-11-17T23:30:00+00:00', '2026-11-18T09:00:00+00:00'],
+      'Africa/Casablanca', '2026-11-17', 3,
+    );
+    expect(days).toEqual([
+      { day: '2026-11-17', slots: ['2026-11-17T23:30:00+00:00'] },
+      { day: '2026-11-18', slots: ['2026-11-18T09:00:00+00:00', '2026-11-18T09:20:00+00:00'] },
+      { day: '2026-11-19', slots: [] },
+    ]);
+    expect(calendarDays([], 'Africa/Casablanca', '2026-12-30', 3).map((d) => d.day)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01']);
+    // A summer slot keeps that date's offset (UTC+1): 23:30 UTC on 2026-07-15 is the 16th locally.
+    expect(calendarDays(['2026-07-15T23:30:00+00:00'], 'Africa/Casablanca', '2026-07-15', 2)[1]!.slots).toHaveLength(1);
+  });
+
+  it('shows the day asked for when it is in the window, otherwise the first day with a free slot', () => {
+    const days = [{ day: '2026-11-17', slots: [] }, { day: '2026-11-18', slots: ['x'] }, { day: '2026-11-19', slots: [] }];
+    expect(pickDay(days, '2026-11-19')).toBe('2026-11-19');
+    expect(pickDay(days, '2026-12-01')).toBe('2026-11-18');
+    expect(pickDay(days, null)).toBe('2026-11-18');
+    expect(pickDay([{ day: '2026-11-17', slots: [] }], null)).toBe('2026-11-17');
+    expect(pickDay([], null)).toBeNull();
+  });
+
+  it('lists the seven weekdays from Monday with their windows', () => {
+    const week = hoursByWeekday([
+      { weekday: 1, start: '09:00', end: '12:30' }, { weekday: 1, start: '14:30', end: '18:00' }, { weekday: 6, start: '09:00', end: '13:00' },
+    ]);
+    expect(week.map((d) => d.weekday)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(week[0]!.windows).toEqual([{ start: '09:00', end: '12:30' }, { start: '14:30', end: '18:00' }]);
+    expect(week[1]!.windows).toEqual([]);
+    expect(formatWeekdayName('fr', 1)).toBe('lundi');
+    expect(formatWeekdayName('fr', 7, 'short')).toBe('dim.');
+    expect(formatWeekdayName('ar', 5)).toBe('الجمعة');
+  });
+
+  it('keeps only a service the doctor offers online and a well-formed day', () => {
+    expect(parseProfileParams({ service: services[1]!.id, jour: '2026-11-18' }, services)).toEqual({ serviceId: services[1]!.id, day: '2026-11-18' });
+    expect(parseProfileParams({ service: 'other', jour: '18/11/2026' }, services)).toEqual({ serviceId: services[0]!.id, day: null });
+    expect(parseProfileParams({}, [])).toEqual({ serviceId: null, day: null });
+  });
+
+  it('builds the booking and profile links', () => {
+    expect(bookingHref('cabinet-amal', 'doc')).toBe('/c/cabinet-amal?medecin=doc');
+    expect(bookingHref('cabinet-amal', 'doc', 'svc', '2026-11-18T09:00:00+00:00'))
+      .toBe('/c/cabinet-amal?medecin=doc&service=svc&creneau=2026-11-18T09%3A00%3A00%2B00%3A00');
+    expect(profileHref('doc')).toBe('/medecins/doc');
+    expect(profileHref('doc', { serviceId: 'svc', day: '2026-11-18' })).toBe('/medecins/doc?service=svc&jour=2026-11-18');
   });
 });

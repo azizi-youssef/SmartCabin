@@ -10,9 +10,10 @@ import { AppointmentStatusBadge } from '@/modules/appointments/ui/status-badge';
 import { NewInvoiceButton } from '@/modules/billing/ui/invoice-actions';
 import { doctorDisplayName, localizedName } from '@/modules/catalog/names';
 import { loadCatalog } from '@/modules/catalog/queries';
-import { loadConsents, loadDuplicates, loadMergedSources, loadPatient, loadPatientAppointments, type PatientAppointment } from '@/modules/patients/queries';
+import { loadConsents, loadDuplicates, loadMergedSources, loadPatient, loadPatientAppointments, loadPatientMedicalFile, type PatientAppointment } from '@/modules/patients/queries';
 import { CONSENT_PURPOSES } from '@/modules/patients/schemas';
 import { ArchiveButton, ConsentToggle, EditPatientDialog, MergeButton } from '@/modules/patients/ui/patient-detail';
+import { PatientMedicalSection } from '@/modules/patients/ui/patient-medical-section';
 import { can, loadWorkspace } from '@/modules/tenancy/workspace';
 import { formatDateTime, formatLocalDay, formatShortDate } from '@/shared/lib/format';
 import { formatPhone } from '@/shared/lib/phone';
@@ -56,11 +57,12 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
   const tz = ws.clinic.timezone;
   const sources = await loadMergedSources(ws.clinic.id, p.id);
   const ids = [p.id, ...sources];
-  const [consents, appointments, catalog, duplicates] = await Promise.all([
+  const [consents, appointments, catalog, duplicates, medicalFile] = await Promise.all([
     loadConsents(ids),
     can(ws, 'appointments.view') ? loadPatientAppointments(ws.clinic.id, ids) : Promise.resolve(null),
     loadCatalog(ws.clinic.id),
     can(ws, 'patients.merge') && p.status === 'active' ? loadDuplicates(p.id) : Promise.resolve(null),
+    can(ws, 'medical_records.view') ? loadPatientMedicalFile(p.id) : Promise.resolve(null),
   ]);
   const editable = ws.clinic.status !== 'suspended' && p.status !== 'merged';
   const name = `${p.firstName} ${p.lastName}`;
@@ -199,6 +201,21 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
         </div>
 
         <div className="grid content-start gap-6">
+          {medicalFile && medicalFile.status === 'ok' ? (
+            <Section id="medical-file" title={locale === 'ar' ? 'السجل الطبي والملاحظات' : 'Dossier Médical'}>
+              <PatientMedicalSection
+                clinicSlug={ws.clinic.slug}
+                patientId={p.id}
+                medicalFile={medicalFile.data}
+                canEdit={editable && can(ws, 'medical_records.write')}
+                doctors={catalog.status === 'ok' ? catalog.data.doctors.filter((d) => d.active).map((d) => ({
+                  id: d.id,
+                  name: doctorDisplayName(locale, d.fullName, d.fullNameAr),
+                })) : []}
+              />
+            </Section>
+          ) : null}
+
           {appointments ? (
             <Section id="appointments" title={t('patientDetail.appointments')}>
               {appointments.status !== 'ok' ? (

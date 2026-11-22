@@ -422,7 +422,8 @@
     "doneConfirmedBody": "Vous le retrouvez dans « Mes rendez-vous ».",
     "donePendingTitle": "Demande envoyée",
     "donePendingBody": "Le cabinet doit confirmer votre rendez-vous. Vous le suivez dans « Mes rendez-vous ».",
-    "seeMyAppointments": "Voir mes rendez-vous"
+    "seeMyAppointments": "Voir mes rendez-vous",
+    "slotGone": "Le créneau choisi n'est plus libre. Choisissez-en un autre ci-dessous."
   },
   "doctor": {
     "title": "Ma journée",
@@ -1583,6 +1584,29 @@
     "pagination": "Pages de résultats",
     "previous": "Précédent",
     "next": "Suivant",
-    "pageOf": "Page {page} sur {pages}"
+    "pageOf": "Page {page} sur {pages}",
+    "viewProfile": "Voir le profil",
+    "profile": {
+      "back": "Tous les médecins",
+      "availabilityTitle": "Disponibilités en ligne",
+      "servicesLabel": "Prestations",
+      "daysLabel": "Jours des 14 prochains jours",
+      "slotCount": "{count, plural, =0 {aucun créneau} one {# créneau} other {# créneaux}}",
+      "noSlotDay": "Aucun créneau libre ce jour-là",
+      "bookThisSlot": "réserver ce créneau",
+      "calendarNote": "{count, plural, one {# créneau libre} other {# créneaux libres}} sur 14 jours, calculés à l'instant. Le créneau est vérifié de nouveau au moment de réserver.",
+      "noSlotTitle": "Aucun créneau en ligne dans les 14 prochains jours",
+      "noSlotBody": "Le cabinet peut vous proposer une date par téléphone.",
+      "noSlotPhone": "Le cabinet peut vous proposer une date par téléphone au {phone}.",
+      "noServiceTitle": "Aucune prestation n'est ouverte à la réservation en ligne",
+      "slotsErrorTitle": "Les disponibilités n'ont pas pu être chargées",
+      "slotsErrorBody": "Réessayez dans un instant, ou ouvrez la page de réservation du cabinet.",
+      "pricesTitle": "Tarifs en ligne",
+      "hoursTitle": "Horaires de consultation",
+      "hoursUnknown": "Le cabinet n'a pas publié d'horaires pour cette période.",
+      "dayOff": "Pas de consultation",
+      "hoursNote": "Horaires habituels de la période en cours, hors congés et jours de fermeture : les créneaux ci-dessus font foi.",
+      "note": "Informations publiées par le cabinet. Aucune information médicale n'est demandée pour réserver."
+    }
   }
 }

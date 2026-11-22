@@ -4,12 +4,11 @@ import type { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { doctorDisplayName, localizedName } from '@/modules/catalog/names';
-import { cn } from '@/shared/lib/cn';
 import { formatMoney, formatTime, formatWeekdayDay } from '@/shared/lib/format';
 import { addDays, localDay, today } from '@/shared/lib/time';
 import { Button } from '@/shared/ui/button';
 
-import { doctorInitials, relativeDay, type DirectoryDoctor } from '../domain';
+import { bookingHref, doctorInitials, profileHref, relativeDay, type DirectoryDoctor } from '../domain';
 
 type T = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -29,22 +28,26 @@ function Availability({ doctor, locale, t }: { doctor: DirectoryDoctor; locale: 
         ? t('directory.nextTomorrow', { time })
         : t('directory.nextOn', { date: formatWeekdayDay(locale, doctor.nextSlotAt, tz), time });
     return (
-      <p className="flex items-start gap-1.5 text-small text-ink">
-        <CalendarClock aria-hidden className={cn('mt-0.5 size-4 shrink-0', when ? 'text-success' : 'text-accent')} />
-        <span>
-          <span className="text-ink-muted">{t('directory.nextLabel')}</span>{' '}
-          <time dateTime={doctor.nextSlotAt} className="font-medium">{label}</time>
-        </span>
-      </p>
+      <div className="rounded-lg border border-success-line/60 bg-success-bg/40 px-3 py-2 text-small">
+        <p className="flex items-center gap-1.5 text-caption font-medium text-success">
+          <CalendarClock aria-hidden className="size-3.5 shrink-0" />
+          <span>{t('directory.nextLabel')}</span>
+        </p>
+        <time dateTime={doctor.nextSlotAt} className="mt-0.5 block font-semibold text-ink">
+          {label}
+        </time>
+      </div>
     );
   }
   const none = doctor.availability === 'none';
   const Icon = none ? CalendarX2 : CalendarSearch;
   return (
-    <p className="flex items-start gap-1.5 text-small text-ink-muted">
-      <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-subtle" />
-      <span>{none ? t('directory.noSlot') : t('directory.unknownSlot')}</span>
-    </p>
+    <div className="rounded-lg border border-line/60 bg-surface-sunken/40 px-3 py-2 text-small text-ink-muted">
+      <p className="flex items-center gap-1.5 text-caption">
+        <Icon aria-hidden className="size-3.5 shrink-0 text-ink-subtle" />
+        <span>{none ? t('directory.noSlot') : t('directory.unknownSlot')}</span>
+      </p>
+    </div>
   );
 }
 
@@ -55,36 +58,58 @@ export function DoctorCard({ doctor, locale, t }: { doctor: DirectoryDoctor; loc
   const place = doctor.clinicAddress ? `${doctor.clinicAddress}, ${doctor.clinicCity}` : doctor.clinicCity;
   const available = doctor.availability === 'available';
   return (
-    <article className="flex h-full flex-col gap-3 rounded-lg border border-line bg-surface p-4">
+    <article className="group flex h-full flex-col rounded-xl border border-line bg-surface p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-md">
+      {/* Header: Avatar + Doctor Name & Specialty */}
       <div className="flex items-start gap-3">
-        <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-small font-semibold text-accent-hover">
+        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-soft text-small font-bold text-accent-hover ring-2 ring-accent/10">
           {doctorInitials(name)}
         </span>
-        <div className="grid min-w-0 gap-0.5">
-          <h3 className="text-heading text-ink">{name}</h3>
-          <p className="text-small text-ink-muted">{specialty}</p>
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <h3 className="truncate text-heading font-semibold text-ink transition-colors group-hover:text-accent">
+            {name}
+          </h3>
+          <p className="truncate text-small font-medium text-accent">
+            {specialty}
+          </p>
         </div>
       </div>
-      <div className="grid gap-0.5 border-t border-line pt-3">
-        <p className="text-small font-medium text-ink">{doctor.clinicName}</p>
-        <p className="flex items-start gap-1 text-small text-ink-muted">
-          <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-subtle" />
-          <span>{place}</span>
+
+      {/* Clinic & Location */}
+      <div className="mt-3 grid gap-0.5 border-t border-line/70 pt-2.5">
+        <p className="truncate text-small font-medium text-ink">{doctor.clinicName}</p>
+        <p className="flex items-center gap-1 text-caption text-ink-muted">
+          <MapPin aria-hidden className="size-3.5 shrink-0 text-ink-subtle" />
+          <span className="truncate">{place}</span>
         </p>
       </div>
-      <Availability doctor={doctor} locale={locale} t={t} />
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+
+      {/* Slot Availability Banner */}
+      <div className="mt-3">
+        <Availability doctor={doctor} locale={locale} t={t} />
+      </div>
+
+      {/* Footer: Price & Booking Actions */}
+      <div className="mt-auto grid gap-2.5 border-t border-line/70 pt-3">
         {doctor.minPriceMad ? (
-          <span className="text-small text-ink-muted">
-            {t('directory.priceFrom')} <span className="tabular font-medium text-ink">{formatMoney(locale, doctor.minPriceMad)}</span>
-          </span>
-        ) : <span />}
-        <Button asChild variant={available ? 'primary' : 'secondary'}>
-          <Link href={`/c/${doctor.clinicSlug}?medecin=${doctor.id}`}>
-            {available ? t('directory.book') : t('directory.seeClinic')}
-            <span className="sr-only"> — {name}</span>
-          </Link>
-        </Button>
+          <div className="flex items-baseline justify-between text-caption text-ink-muted">
+            <span>{t('directory.priceFrom')}</span>
+            <span className="tabular font-semibold text-ink">{formatMoney(locale, doctor.minPriceMad)}</span>
+          </div>
+        ) : null}
+        <div className="grid grid-cols-2 gap-2">
+          <Button asChild variant="secondary" size="sm" className="w-full">
+            <Link href={profileHref(doctor.id)}>
+              {t('directory.viewProfile')}
+              <span className="sr-only"> — {name}</span>
+            </Link>
+          </Button>
+          <Button asChild variant={available ? 'primary' : 'secondary'} size="sm" className="w-full font-medium">
+            <Link href={bookingHref(doctor.clinicSlug, doctor.id)}>
+              {available ? t('directory.book') : t('directory.seeClinic')}
+              <span className="sr-only"> — {name}</span>
+            </Link>
+          </Button>
+        </div>
       </div>
     </article>
   );

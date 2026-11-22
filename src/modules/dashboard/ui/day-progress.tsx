@@ -10,13 +10,19 @@ export function DayProgress({ done, expected, label, className }: { done: number
   if (expected <= 0) return null;
   const share = Math.min(1, Math.max(0, done / expected));
   return (
-    <div className={cn('grid gap-1', className)}>
-      <div aria-hidden title={label} className="h-2 w-full overflow-hidden rounded-full bg-accent-line">
+    <div className={cn('grid gap-1.5', className)}>
+      <div aria-hidden title={label} className="h-2.5 w-full overflow-hidden rounded-full bg-accent-line/60">
         {share > 0 ? (
-          <div className="h-full rounded-full bg-accent transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${share * 100}%` }} />
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-teal-500 to-accent transition-[width] duration-700 ease-out motion-reduce:transition-none"
+            style={{ width: `${share * 100}%` }}
+          />
         ) : null}
       </div>
-      <span className="text-caption text-ink-muted">{label}</span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-caption text-ink-muted">{label}</span>
+        <span className="text-caption tabular text-ink-subtle">{done}/{expected}</span>
+      </div>
     </div>
   );
 }

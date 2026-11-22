@@ -6,6 +6,8 @@ import { toErrorCode } from '@/shared/lib/errors';
 import type { Loaded } from '@/shared/lib/result';
 import { getSupabase } from '@/shared/lib/supabase/server';
 
+import type { PatientMedicalFile } from './medical-schemas';
+
 export interface PatientRow {
   id: string;
   fileNumber: string;
@@ -258,4 +260,12 @@ export async function loadDuplicates(patientId: string): Promise<Loaded<Duplicat
       reason: d.reason,
     })),
   };
+}
+
+export async function loadPatientMedicalFile(patientId: string): Promise<Loaded<PatientMedicalFile>> {
+  const supabase = await getSupabase();
+  if (!supabase) return { status: 'unavailable' };
+  const { data, error } = await supabase.rpc('get_patient_medical_file', { p_patient_id: patientId });
+  if (error) return failure(error);
+  return { status: 'ok', data: data as PatientMedicalFile };
 }

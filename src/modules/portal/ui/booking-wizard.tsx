@@ -10,6 +10,7 @@ import { SlotRadioGroup } from '@/modules/appointments/ui/slot-radio-group';
 import { sendBookingCode, verifyBookingCode } from '@/modules/identity/actions';
 import type { ErrorCode } from '@/shared/lib/errors';
 import { formatLocalDay, formatLongDate, formatMoney, formatTime } from '@/shared/lib/format';
+import { localDay } from '@/shared/lib/time';
 import { Button } from '@/shared/ui/button';
 import { Captcha, captchaEnabled } from '@/shared/ui/captcha';
 import { Field } from '@/shared/ui/field';
@@ -39,18 +40,35 @@ function newKey(): string {
 /**
  * Online booking in four steps (USER_WORKFLOWS §1): slot, phone code, person, confirmation.
  * Slots come from the server; the booking re-checks every rule in one transaction.
+ * From the directory or a doctor's profile, the doctor, the service and even the slot may be
+ * chosen already; a chosen slot is selected only if the server still offers it.
  */
-export function BookingWizard({ clinic, today, signedIn, initialDoctorId }: { clinic: ClinicForBooking; today: string; signedIn: boolean; initialDoctorId?: string }) {
+export function BookingWizard({ clinic, today, signedIn, initialDoctorId, initialServiceId, initialSlot }: {
+  clinic: ClinicForBooking;
+  today: string;
+  signedIn: boolean;
+  initialDoctorId?: string;
+  initialServiceId?: string;
+  initialSlot?: string;
+}) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const dir = directionOf(locale);
   const services = servicesOf(clinic.offerings);
-  // A doctor chosen in the directory starts on their first service.
-  const preferred = initialDoctorId ? clinic.offerings.find((o) => o.doctorId === initialDoctorId) : undefined;
+  const lastDay = addDays(today, clinic.maxHorizonDays - 1);
+  // A doctor chosen in the directory starts on the chosen service, or their first one.
+  const preferred = initialDoctorId
+    ? clinic.offerings.find((o) => o.doctorId === initialDoctorId && o.serviceId === initialServiceId)
+      ?? clinic.offerings.find((o) => o.doctorId === initialDoctorId)
+    : undefined;
   const [serviceId, setServiceId] = useState(preferred?.serviceId ?? services[0]?.serviceId ?? '');
   const doctors = doctorsFor(clinic.offerings, serviceId);
   const [doctorId, setDoctorId] = useState(preferred?.doctorId ?? doctors[0]?.doctorId ?? '');
-  const [weekStart, setWeekStart] = useState(today);
+  const initialDay = preferred && initialSlot ? localDay(new Date(initialSlot), clinic.timezone) : null;
+  const [weekStart, setWeekStart] = useState(initialDay && initialDay >= today && initialDay <= lastDay ? initialDay : today);
+  // The slot chosen on the profile, selected once the first slots arrive if it is still free.
+  const wantedSlot = useRef(preferred && initialSlot ? initialSlot : null);
+  const [slotGone, setSlotGone] = useState(false);
   const [slots, setSlots] = useState<string[] | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
   const [step, setStep] = useState<Step>('slot');
@@ -58,7 +76,6 @@ export function BookingWizard({ clinic, today, signedIn, initialDoctorId }: { cl
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<'pending' | 'confirmed' | null>(null);
   const bookingKey = useRef<string | null>(null);
-  const lastDay = addDays(today, clinic.maxHorizonDays - 1);
 
   const offering = clinic.offerings.find((o) => o.serviceId === serviceId && o.doctorId === doctorId);
   const name = (fr: string, ar: string | null) => (locale === 'ar' && ar ? ar : fr);
@@ -70,8 +87,16 @@ export function BookingWizard({ clinic, today, signedIn, initialDoctorId }: { cl
     const to = addDays(from, WEEK - 1) > lastDay ? lastDay : addDays(from, WEEK - 1);
     startTransition(async () => {
       const r = await fetchOnlineSlots({ slug: clinic.slug, doctorId, serviceId, from, to });
-      if (r.ok) setSlots(r.data);
-      else {
+      if (r.ok) {
+        setSlots(r.data);
+        const wanted = wantedSlot.current;
+        if (wanted) {
+          wantedSlot.current = null;
+          const match = r.data.find((s) => new Date(s).getTime() === new Date(wanted).getTime());
+          if (match) setSlot(match);
+          else setSlotGone(true);
+        }
+      } else {
         setSlots([]);
         setError(r.code);
       }
@@ -169,12 +194,13 @@ export function BookingWizard({ clinic, today, signedIn, initialDoctorId }: { cl
             const next = doctorsFor(clinic.offerings, e.target.value);
             setDoctorId(next.find((d) => d.doctorId === doctorId)?.doctorId ?? next[0]?.doctorId ?? '');
             setError(null);
+            setSlotGone(false);
           }}>
             {services.map((s) => <option key={s.serviceId} value={s.serviceId}>{`${name(s.serviceNameFr, s.serviceNameAr)} (${t('booking.minutes', { minutes: s.durationMinutes })})`}</option>)}
           </Select>
         </Field>
         <Field id="booking-doctor" label={t('booking.doctor')}>
-          <Select value={doctorId} onChange={(e) => { setDoctorId(e.target.value); setError(null); }}>
+          <Select value={doctorId} onChange={(e) => { setDoctorId(e.target.value); setError(null); setSlotGone(false); }}>
             {doctors.map((d) => <option key={d.doctorId} value={d.doctorId}>{`${name(d.doctorName, d.doctorNameAr)} — ${formatMoney(locale, d.priceMad)}`}</option>)}
           </Select>
         </Field>
@@ -193,6 +219,7 @@ export function BookingWizard({ clinic, today, signedIn, initialDoctorId }: { cl
       </div>
 
       {error ? <InlineAlert tone="danger">{t(`errors.${error}`)}</InlineAlert> : null}
+      {slotGone && !slot ? <InlineAlert tone="warning">{t('booking.slotGone')}</InlineAlert> : null}
       {slots === null ? (
         <p className="text-small text-ink-muted" aria-live="polite">{t('common.loading')}</p>
       ) : groups.length === 0 ? (
@@ -205,7 +232,7 @@ export function BookingWizard({ clinic, today, signedIn, initialDoctorId }: { cl
               <SlotRadioGroup
                 slots={g.slots.map((s) => ({ startsAt: s }))}
                 value={slot}
-                onChange={(s) => { setSlot(s?.startsAt ?? null); setError(null); }}
+                onChange={(s) => { setSlot(s?.startsAt ?? null); setError(null); setSlotGone(false); }}
                 label={formatLocalDay(locale, g.day)}
                 locale={locale}
                 timeZone={clinic.timezone}
@@ -338,13 +365,13 @@ function PersonStep({ clinicId, today, cancelCutoffHours, autoConfirm, onBook }:
           <legend className="mb-1 text-small font-medium text-ink">{t('booking.forWhom')}</legend>
           {people.map((p) => (
             <label key={p.patientId} className="flex cursor-pointer items-center gap-2.5 rounded-md border border-line px-3 py-2.5 text-body has-[:checked]:border-accent">
-              <input type="radio" name="person" className="focus-ring size-4 accent-[var(--sc-teal-600)]" checked={choice === p.patientId} onChange={() => setChoice(p.patientId)} />
+              <input type="radio" name="person" className="focus-ring size-4 accent-accent" checked={choice === p.patientId} onChange={() => setChoice(p.patientId)} />
               <span>{`${p.firstName} ${p.lastName}`}</span>
               <span className="ms-auto text-caption text-ink-muted">{t(`booking.relationship.${p.relationship}`)}</span>
             </label>
           ))}
           <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-line px-3 py-2.5 text-body has-[:checked]:border-accent">
-            <input type="radio" name="person" className="focus-ring size-4 accent-[var(--sc-teal-600)]" checked={choice === 'new'} onChange={() => setChoice('new')} />
+            <input type="radio" name="person" className="focus-ring size-4 accent-accent" checked={choice === 'new'} onChange={() => setChoice('new')} />
             <span>{t('booking.someoneElse')}</span>
           </label>
         </fieldset>

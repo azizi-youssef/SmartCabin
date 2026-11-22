@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Nothing has been releas
 
 ## [Unreleased]
 
+### Added — Doctor profile and availability calendar (2026-11-17)
+
+Phase 4 of the patient portal plan.
+
+- **Migration 0034 (`20261117003400_doctor_profile.sql`):** `public_get_doctor_profile()` (anon) for a doctor the directory may list right now; otherwise `NOT_FOUND`. Public data only: names, specialty, clinic (name, address, city, phone), online services with duration and price, weekly hours of the schedule that applies today (override first). Never the INPE, the doctor's phone or account.
+- **Page `/medecins/<id>`:** profile block with the next free slot read live, "Prendre rendez-vous"; "Disponibilités en ligne": service choice, the 14 days with their slot counts, the chosen day's slots (from `public_get_available_slots()`, computed live); "Tarifs en ligne"; "Horaires de consultation". Works without JavaScript. Not found for unlisted doctors.
+- **Directory cards:** "Voir le profil" next to the booking action; both public pages share one header.
+- **Booking page:** `?service=` and `?creneau=` (with `?medecin=`) preselect the service and the slot; the slot is selected only if the server still offers it, otherwise a warning asks for another one.
+- **Tests:** `tests/db/doctor-profile.test.ts` (5: public fields only, online services only, override hours, NOT_FOUND cases, access), `security-meta` public reads; 5 unit tests for the calendar, day choice, weekly hours, address bar and links.
+
 ### Changed — Clinic dashboard design (2026-11-13)
 
 - **Day progress:** "Rendez-vous du jour" shows a thin meter and "x terminés sur y attendus" (cancellations excluded), from the same day records (`src/modules/dashboard/ui/day-progress.tsx`). `MetricStrip` metrics accept an `extra` figure.

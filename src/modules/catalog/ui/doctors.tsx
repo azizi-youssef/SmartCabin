@@ -297,7 +297,7 @@ export function DoctorServicesDialog({ doctorId, doctorName, offers }: { doctorI
                       <input
                         type="checkbox"
                         aria-label={`${t('doctors.online')} — ${r.name}`}
-                        className="focus-ring size-4 accent-[var(--sc-teal-600)]"
+                        className="focus-ring size-4 accent-accent"
                         disabled={!r.offered}
                         checked={r.onlineBookable}
                         onChange={(e) => update(r.serviceId, { onlineBookable: e.target.checked })}

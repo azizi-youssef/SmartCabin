@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
 
 /** Page title row: title + context on the start side, page actions on the end side. */
@@ -76,6 +77,8 @@ export interface Metric {
   /** A small figure under the value (e.g. a progress meter); it must repeat nothing the value says. */
   extra?: ReactNode;
   tone?: 'default' | 'success' | 'warning' | 'danger';
+  /** Optional destination link to navigate to the filtered module view */
+  href?: string;
 }
 
 const metricTone = {
@@ -93,18 +96,38 @@ export function MetricStrip({ metrics, label }: { metrics: Metric[]; label: stri
   return (
     <dl
       aria-label={label}
-      className="grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface sm:grid-cols-3 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none"
+      className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-surface shadow-xs sm:grid-cols-3 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none"
     >
-      {metrics.map((m) => (
-        // Each cell draws its bottom and end borders; the 1px overhang is clipped at the frame,
-        // so wrapped rows never produce double lines.
-        <div key={m.id} className="-mb-px -me-px grid content-start gap-1 border-b border-e border-line px-4 py-3">
-          <dt className="text-small text-ink-muted">{m.label}</dt>
-          <dd className={cn('tabular text-display', metricTone[m.tone ?? 'default'])}>{m.value}</dd>
-          {m.extra ? <dd>{m.extra}</dd> : null}
-          {m.hint ? <dd className="text-caption text-ink-subtle">{m.hint}</dd> : null}
-        </div>
-      ))}
+      {metrics.map((m) => {
+        const content = (
+          <>
+            <dt className="text-small text-ink-muted">{m.label}</dt>
+            <dd className={cn('tabular text-display font-semibold', metricTone[m.tone ?? 'default'])}>{m.value}</dd>
+            {m.extra ? <dd>{m.extra}</dd> : null}
+            {m.hint ? <dd className="text-caption text-ink-subtle">{m.hint}</dd> : null}
+          </>
+        );
+
+        if (m.href) {
+          return (
+            <Link
+              key={m.id}
+              href={m.href}
+              className="-mb-px -me-px grid content-start gap-1 border-b border-e border-line px-4 py-3.5 transition-colors hover:bg-surface-sunken/60 focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              {content}
+            </Link>
+          );
+        }
+
+        return (
+          // Each cell draws its bottom and end borders; the 1px overhang is clipped at the frame,
+          // so wrapped rows never produce double lines.
+          <div key={m.id} className="-mb-px -me-px grid content-start gap-1 border-b border-e border-line px-4 py-3.5">
+            {content}
+          </div>
+        );
+      })}
     </dl>
   );
 }

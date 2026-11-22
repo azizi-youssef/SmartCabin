@@ -40,7 +40,7 @@ function PanelFrame({ title, action, children, labelledBy }: { title: string; ac
   return (
     <section aria-labelledby={labelledBy} className="grid content-start gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 id={labelledBy} className="text-heading text-ink">{title}</h2>
+        <h2 id={labelledBy} className="text-heading font-semibold text-ink tracking-tight">{title}</h2>
         {action}
       </div>
       {children}
@@ -51,7 +51,7 @@ function PanelFrame({ title, action, children, labelledBy }: { title: string; ac
 /** One-line note in a panel's frame (empty or unavailable), with the same look everywhere. */
 function PanelNote({ icon: Icon = Info, children }: { icon?: LucideIcon; children: ReactNode }) {
   return (
-    <p className="flex items-start gap-2 rounded-lg border border-line bg-surface px-4 py-3 text-small text-ink-muted">
+    <p className="flex items-start gap-2 rounded-xl border border-line bg-surface-muted/50 px-4 py-3.5 text-small text-ink-muted">
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-subtle" />
       <span>{children}</span>
     </p>
@@ -60,7 +60,7 @@ function PanelNote({ icon: Icon = Info, children }: { icon?: LucideIcon; childre
 
 function PanelLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="focus-ring inline-flex items-center gap-1 rounded-sm text-small font-medium text-accent hover:underline">
+    <Link href={href} className="focus-ring inline-flex items-center gap-1 rounded-sm text-small font-semibold text-accent transition-colors hover:text-accent-hover hover:underline">
       {children}
       <ArrowRight aria-hidden className="size-3.5 flip-rtl" />
     </Link>
@@ -71,10 +71,10 @@ function PanelLink({ href, children }: { href: string; children: ReactNode }) {
 export function PanelSkeleton({ rows = 3, title }: { rows?: number; title: string }) {
   return (
     <div className="grid content-start gap-3" aria-busy="true" aria-label={title}>
-      <Skeleton className="h-5 w-40" />
-      <div className="grid gap-0 overflow-hidden rounded-lg border border-line bg-surface">
+      <Skeleton className="h-5 w-36" />
+      <div className="grid gap-0 overflow-hidden rounded-xl border border-line bg-surface">
         {Array.from({ length: rows }, (_, i) => (
-          <div key={i} className="border-b border-line px-4 py-3 last:border-b-0">
+          <div key={i} className="border-b border-line px-4 py-3.5 last:border-b-0">
             <Skeleton className="h-4 w-3/4" />
           </div>
         ))}
@@ -114,24 +114,27 @@ export async function AttentionPanel({ scope, unresolvedToday }: { scope: Dashbo
   return (
     <PanelFrame title={t('dashboard.attention.title')} labelledBy="attention-title">
       {items.length === 0 ? (
-        <div className="flex items-center gap-2 rounded-lg border border-line bg-surface px-4 py-3 text-body text-ink-muted">
+        <div className="flex items-center gap-2.5 rounded-xl border border-success-line bg-success-bg/40 px-4 py-3.5 text-body text-ink-muted">
           <CheckCircle2 aria-hidden className="size-4 shrink-0 text-success" />
           {failed ? t('dashboard.attention.partial') : t('dashboard.attention.none')}
         </div>
       ) : (
-        <ul className="grid overflow-hidden rounded-lg border border-line bg-surface">
+        <ul className="grid overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
           {items.map((item) => {
             const Icon = TONE_ICON[item.tone];
             const values = 'amount' in item.values ? { ...item.values, amount: formatMoney(locale, String(item.values['amount'])) } : item.values;
             return (
               <li key={item.id} className="border-b border-line last:border-b-0">
-                <Link href={item.href} className="focus-ring flex items-start gap-3 px-4 py-3 transition-colors hover:bg-surface-sunken">
+                <Link href={item.href} className="focus-ring flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-surface-sunken">
                   <Icon aria-hidden className={cn('mt-0.5 size-4 shrink-0', TONE_CLASS[item.tone])} />
                   <span className="grid min-w-0 flex-1 gap-0.5">
-                    <span className="text-body font-medium text-ink">{t(`dashboard.attention.${item.id}.title`, values)}</span>
+                    <span className="text-body font-semibold text-ink">{t(`dashboard.attention.${item.id}.title`, values)}</span>
                     <span className="text-small text-ink-muted">{t(`dashboard.attention.${item.id}.body`, values)}</span>
                   </span>
-                  <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-subtle flip-rtl" />
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-surface px-2.5 py-1 text-caption font-medium text-ink shadow-xs border border-line group-hover:border-accent">
+                    {locale === 'ar' ? 'معالجة' : 'Traiter'}
+                    <ArrowRight aria-hidden="true" className="size-3 text-ink-subtle flip-rtl" />
+                  </span>
                 </Link>
                 {item.id === 'pendingRequests' && pending?.status === 'ok' ? (
                   <ul className="grid gap-1 px-4 pb-3 ps-11">
@@ -260,6 +263,7 @@ export async function WeekPanel({ scope }: { scope: DashboardScope }) {
   }
   const noShow = (r?: KpiRow) => (r ? ratio(r.noShow, r.noShowDenominator) : null);
   const occupancy = (r?: KpiRow) => (r ? ratio(r.bookedMinutes, r.availableMinutes) : null);
+  const waitTime = (r?: KpiRow) => (r && r.waitMeanMinutes !== null ? r.waitMeanMinutes : null);
   const tr = (key: string, values?: Record<string, string>) => t(key, values);
   const rows: Array<{ id: string; label: string; value: string; change: Change | null; higherIsBetter: boolean; points: boolean }> = [
     { id: 'appointments', label: t('analytics.k1'), value: formatNumber(locale, a.appointments), change: b ? countChange(a.appointments, b.appointments) : null, higherIsBetter: true, points: false },
@@ -272,15 +276,23 @@ export async function WeekPanel({ scope }: { scope: DashboardScope }) {
       id: 'occupancy', label: t('analytics.k6'), value: occupancy(a) === null ? '—' : formatPercent(locale, occupancy(a) ?? 0),
       change: rateChange(occupancy(a), occupancy(b)), higherIsBetter: true, points: true,
     },
+    {
+      id: 'wait-time',
+      label: locale === 'ar' ? 'متوسط وقت الانتظار' : 'Attente moyenne',
+      value: waitTime(a) === null ? '—' : `${formatNumber(locale, waitTime(a) ?? 0)} min`,
+      change: b && waitTime(a) !== null && waitTime(b) !== null ? countChange(waitTime(a) ?? 0, waitTime(b) ?? 0) : null,
+      higherIsBetter: false,
+      points: false,
+    },
   ];
   return (
     <PanelFrame title={t('dashboard.week.title')} labelledBy="week-title" action={action}>
-      <dl className="grid overflow-hidden rounded-lg border border-line bg-surface">
+      <dl className="grid overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
         {rows.map((r) => (
-          <div key={r.id} className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-2.5 last:border-b-0">
+          <div key={r.id} className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0 hover:bg-surface-sunken/40 transition-colors">
             <dt className="text-small text-ink-muted">{r.label}</dt>
             <dd className="grid justify-items-end gap-0.5">
-              <span className="text-heading tabular text-ink">{r.value}</span>
+              <span className="text-heading font-semibold tabular text-ink">{r.value}</span>
               <ChangeLabel change={r.change} higherIsBetter={r.higherIsBetter} points={r.points} locale={locale} t={tr} />
             </dd>
           </div>
