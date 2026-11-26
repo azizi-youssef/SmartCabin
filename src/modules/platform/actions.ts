@@ -5,12 +5,15 @@ import { z } from 'zod';
 import { SUBSCRIPTION_STATUSES } from '@/modules/subscriptions/domain';
 import { CLINIC_STATUSES } from '@/modules/tenancy/workspace';
 import { toErrorCode } from '@/shared/lib/errors';
+import { normalizePhone } from '@/shared/lib/phone';
 import type { ActionResult } from '@/shared/lib/result';
 import { getSupabase } from '@/shared/lib/supabase/server';
 
+import { platformClinicSchema, type PlatformClinicInput } from './domain';
+
 const input = z
   .object({ clinicId: z.uuid(), status: z.enum(CLINIC_STATUSES), reason: z.string().trim().max(300).optional() })
-  .refine((v) => v.status !== 'suspended' || (v.reason && v.reason.length >= 3), { path: ['reason'] });
+  .refine((v) => (v.status !== 'suspended' && v.status !== 'closed') || (v.reason && v.reason.length >= 3), { path: ['reason'] });
 
 /** Platform path: approve, suspend, reactivate or close a clinic (aal2 platform admin, checked in the database). */
 export async function setClinicStatus(values: z.input<typeof input>): Promise<ActionResult> {
@@ -116,4 +119,32 @@ export async function markSubscriptionPaid(input: { clinicId: string; paidUntil:
     p_paid_until: parsed.data.paidUntil,
     p_notes: parsed.data.notes || null,
   });
+}
+
+/** Corrects a clinic's name, legal name, ICE, city, address, phone or e-mail (refused once closed). */
+export async function updateClinicDetails(clinicId: string, input: PlatformClinicInput): Promise<ActionResult> {
+  const parsed = platformClinicSchema.safeParse(input);
+  if (!parsed.success || !z.uuid().safeParse(clinicId).success) {
+    const fields: Record<string, string> = {};
+    for (const issue of parsed.error?.issues ?? []) fields[String(issue.path[0])] = issue.message;
+    return { ok: false, code: 'VALIDATION_FAILED', fields };
+  }
+  const v = parsed.data;
+  return rpc('platform_update_clinic', {
+    p_clinic_id: clinicId,
+    p_display_name: v.displayName,
+    p_legal_name: v.legalName || null,
+    p_ice: v.ice || null,
+    p_city: v.city,
+    p_address_line: v.addressLine || null,
+    p_phone_e164: v.phone ? normalizePhone(v.phone) : null,
+    p_email: v.email || null,
+  });
+}
+
+/** Retires (false) or reactivates (true) a plan; its subscriptions are kept either way. */
+export async function setPlanActive(planId: string, active: boolean): Promise<ActionResult> {
+  const parsed = z.object({ planId: z.uuid(), active: z.boolean() }).safeParse({ planId, active });
+  if (!parsed.success) return { ok: false, code: 'VALIDATION_FAILED' };
+  return rpc('platform_set_plan_active', { p_plan_id: parsed.data.planId, p_active: parsed.data.active });
 }

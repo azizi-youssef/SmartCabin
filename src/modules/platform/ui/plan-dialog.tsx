@@ -15,7 +15,7 @@ import { useToast } from '@/shared/ui/toast';
 
 import { savePlan } from '../actions';
 
-interface PlanValues {
+export interface PlanValues {
   id: string | null;
   code: string;
   nameFr: string;
@@ -32,12 +32,21 @@ const EMPTY: PlanValues = {
   limits: { max_doctors: null, max_staff: null, monthly_sms_quota: null },
 };
 
-/** Create or edit a plan; an empty limit means unlimited. The code is fixed once created. */
-export function PlanDialog({ plan }: { plan?: PlanValues }) {
+/**
+ * Create or edit a plan; an empty limit means unlimited. The code is fixed once created.
+ * With `open`, the dialog is opened from elsewhere (a row's action menu) and has no trigger;
+ * the caller mounts it when opening, so its fields start from the plan's current values.
+ */
+export function PlanDialog({ plan, open: controlledOpen, onOpenChange }: { plan?: PlanValues; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   const t = useTranslations();
   const router = useRouter();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = controlledOpen ?? innerOpen;
+  const setOpen = (next: boolean) => {
+    setInnerOpen(next);
+    onOpenChange?.(next);
+  };
   const [values, setValues] = useState<PlanValues>(plan ?? EMPTY);
   const [limits, setLimits] = useState<Record<LimitKey, string>>(() => toText((plan ?? EMPTY).limits));
   const [error, setError] = useState<string | null>(null);
@@ -62,16 +71,18 @@ export function PlanDialog({ plan }: { plan?: PlanValues }) {
         }
       }}
     >
-      <DialogTrigger asChild>
-        {editing ? (
-          <Button size="sm" variant="ghost" aria-label={t('platformPlans.editOf', { name: plan?.nameFr ?? '' })}>
-            <Pencil aria-hidden />
-            {t('platformPlans.edit')}
-          </Button>
-        ) : (
-          <Button variant="primary"><Plus aria-hidden />{t('platformPlans.create')}</Button>
-        )}
-      </DialogTrigger>
+      {controlledOpen === undefined ? (
+        <DialogTrigger asChild>
+          {editing ? (
+            <Button size="sm" variant="ghost" aria-label={t('platformPlans.editOf', { name: plan?.nameFr ?? '' })}>
+              <Pencil aria-hidden />
+              {t('platformPlans.edit')}
+            </Button>
+          ) : (
+            <Button variant="primary"><Plus aria-hidden />{t('platformPlans.create')}</Button>
+          )}
+        </DialogTrigger>
+      ) : null}
       <DialogContent
         title={editing ? t('platformPlans.editTitle') : t('platformPlans.createTitle')}
         description={t('platformPlans.dialogHint')}

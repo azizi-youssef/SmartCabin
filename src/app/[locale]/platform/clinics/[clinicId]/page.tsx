@@ -1,25 +1,30 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, History, Mail, Phone } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { z } from 'zod';
 
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
-import { loadPlatformClinics, loadPlatformOverview, loadPlatformPlans, nextClinicStatuses } from '@/modules/platform';
+import { loadPlatformPlans } from '@/modules/platform';
+import { loadClinicHistory, loadPlatformClinic, type ClinicHistoryEntry } from '@/modules/platform/admin';
+import { usageOf } from '@/modules/platform/domain';
+import { ClinicEditDialog } from '@/modules/platform/ui/clinic-edit-dialog';
 import { ClinicStatusActions } from '@/modules/platform/ui/clinic-status-actions';
 import { MarkPaidForm, SubscriptionForm } from '@/modules/platform/ui/subscription-form';
 import { SUBSCRIPTION_TONE } from '@/modules/subscriptions/domain';
-import { formatLongDate, formatNumber } from '@/shared/lib/format';
+import type { ClinicStatus } from '@/modules/tenancy/workspace';
+import { cn } from '@/shared/lib/cn';
+import { formatDateTime, formatLongDate, formatMoney, formatNumber, formatShortDate } from '@/shared/lib/format';
+import { formatPhone } from '@/shared/lib/phone';
 import { today } from '@/shared/lib/time';
-import { Badge } from '@/shared/ui/badge';
+import { Badge, type BadgeTone } from '@/shared/ui/badge';
 import { DetailList, MetricStrip, PageHeader, Section } from '@/shared/ui/layout';
-import { ErrorState, InlineAlert, UnavailableState } from '@/shared/ui/states';
+import { EmptyState, ErrorState, InlineAlert, UnavailableState } from '@/shared/ui/states';
 
 export async function generateMetadata() {
   const t = await getTranslations('platformClinic');
   return { title: t('title') };
 }
 
-const PLATFORM_TIME_ZONE = 'Africa/Casablanca';
+const CLINIC_TONE: Record<ClinicStatus, BadgeTone> = { pending_approval: 'warning', active: 'success', suspended: 'danger', closed: 'neutral' };
 
 /** "YYYY-MM-DD" of the last included day of a period that ends at the given instant. */
 function lastDay(iso: string | null, timeZone: string): string {
@@ -34,103 +39,244 @@ function addDays(day: string, days: number): string {
 }
 
 /**
- * One clinic for the platform: status, subscription (plan, status, period, payments) and
- * activity counts. Organization metadata and counts only — no patient-level data (RBAC §4).
+ * One clinic for the platform (platform_get_clinic, migration 0037; history 0038): status and its
+ * reason, contacts and owners (editable), the subscription with the plan's limits and the clinic's
+ * usage, subscription history, activity history, the open plan request, activity counts.
+ * Organization data and counts only (RBAC §4).
  */
-export default async function PlatformClinicPage({ params }: { params: Promise<{ clinicId: string }> }) {
+export default async function PlatformClinicPage({ params, searchParams }: {
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { clinicId } = await params;
+  const editRequested = (await searchParams)['modifier'] === '1';
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations();
-  const notFound = (
-    <div className="rounded-lg border border-line bg-surface">
-      <ErrorState title={t('states.notFoundTitle')} description={t('states.notFoundBody')} />
-    </div>
-  );
-  if (!z.uuid().safeParse(clinicId).success) return notFound;
-
-  const [clinics, overview, plans] = await Promise.all([loadPlatformClinics(), loadPlatformOverview(), loadPlatformPlans()]);
-  if (clinics.status === 'unavailable' || overview.status === 'unavailable' || plans.status === 'unavailable') {
-    return <div className="rounded-lg border border-line bg-surface"><UnavailableState title={t('states.unavailableTitle')} description={t('states.unavailableBody')} /></div>;
+  const [clinic, plans, history] = await Promise.all([loadPlatformClinic(clinicId), loadPlatformPlans(), loadClinicHistory(clinicId)]);
+  if (clinic.status === 'unavailable' || plans.status === 'unavailable') {
+    return <div className="rounded-xl border border-line bg-surface"><UnavailableState title={t('states.unavailableTitle')} description={t('states.unavailableBody')} /></div>;
   }
-  if (clinics.status === 'error' || overview.status === 'error' || plans.status === 'error') {
-    return <div className="rounded-lg border border-line bg-surface"><ErrorState title={t('states.errorTitle')} description={t('platform.forbidden')} /></div>;
+  if (clinic.status === 'error') {
+    const notFound = clinic.code === 'NOT_FOUND';
+    return (
+      <div className="rounded-xl border border-line bg-surface">
+        <ErrorState title={notFound ? t('states.notFoundTitle') : t('states.errorTitle')} description={notFound ? t('states.notFoundBody') : t('platform.forbidden')} />
+      </div>
+    );
   }
-  const clinic = clinics.data.find((c) => c.id === clinicId);
-  if (!clinic) return notFound;
-  const o = overview.data.get(clinicId);
-  const tz = PLATFORM_TIME_ZONE;
+  const c = clinic.data;
+  const tz = c.timezone;
+  const sub = c.subscription;
   const todayLocal = today(tz);
-  const periodStart = o?.periodEnd ? '' : todayLocal;
-  const planOptions = plans.data
-    .filter((p) => p.isActive || p.code === o?.planCode)
-    .map((p) => ({ code: p.code, label: `${locale === 'ar' ? p.nameAr : p.nameFr} (${p.code})` }));
+  const name = (fr: string | null, ar: string | null) => (locale === 'ar' ? ar : fr) ?? '—';
+  const planOptions = plans.status === 'ok'
+    ? plans.data.filter((p) => p.isActive || p.code === sub?.planCode).map((p) => ({ code: p.code, label: `${name(p.nameFr, p.nameAr)} (${p.code})` }))
+    : [];
+  const reason = c.suspendedReason ?? c.closureReason;
 
-  const details = [
-    { label: t('subscription.plan'), value: o?.planCode ? `${locale === 'ar' ? o.planNameAr : o.planNameFr} (${o.planCode})` : '—' },
-    {
-      label: t('subscription.statusLabel'),
-      value: o?.subscriptionStatus ? <Badge tone={SUBSCRIPTION_TONE[o.subscriptionStatus]} dot>{t(`subscription.status.${o.subscriptionStatus}`)}</Badge> : '—',
-    },
-    ...(o?.periodEnd ? [{ label: t('platformClinic.paidThrough'), value: formatLongDate(locale, new Date(new Date(o.periodEnd).getTime() - 1), tz) }] : []),
-    ...(o?.subscriptionStatus === 'trialing'
-      ? [{ label: t('subscription.trialEnds'), value: o.trialEndsAt ? formatLongDate(locale, new Date(new Date(o.trialEndsAt).getTime() - 1), tz) : t('subscription.noTrialEnd') }]
+  const subscriptionDetails = [
+    { label: t('subscription.plan'), value: sub ? `${name(sub.planNameFr, sub.planNameAr)} · ${formatMoney(locale, sub.monthlyPriceMad)}` : '—' },
+    { label: t('subscription.statusLabel'), value: sub ? <Badge tone={SUBSCRIPTION_TONE[sub.status]} dot>{t(`subscription.status.${sub.status}`)}</Badge> : '—' },
+    ...(sub?.periodEnd ? [{ label: t('platformClinic.paidThrough'), value: formatLongDate(locale, new Date(new Date(sub.periodEnd).getTime() - 1), tz) }] : []),
+    ...(sub?.status === 'trialing'
+      ? [{ label: t('subscription.trialEnds'), value: sub.trialEndsAt ? formatLongDate(locale, new Date(new Date(sub.trialEndsAt).getTime() - 1), tz) : t('subscription.noTrialEnd') }]
       : []),
-    { label: t('columns.city'), value: clinic.city },
-    { label: t('columns.createdAt'), value: formatLongDate(locale, clinic.createdAt, tz) },
+    ...(sub?.notes ? [{ label: t('platformClinic.notes'), value: sub.notes }] : []),
+  ];
+  const contactDetails = [
+    ...(c.legalName ? [{ label: t('platformClinic.legalName'), value: c.legalName }] : []),
+    ...(c.ice ? [{ label: t('platformClinic.ice'), value: <span className="tabular">{c.ice}</span> }] : []),
+    { label: t('platformClinic.address'), value: c.addressLine ? `${c.addressLine}, ${c.city}` : c.city },
+    { label: t('platformClinic.phone'), value: c.phone ? <a href={`tel:${c.phone}`} className="focus-ring rounded-sm text-accent hover:underline" dir="ltr">{formatPhone(c.phone)}</a> : '—' },
+    { label: t('platformClinic.email'), value: c.email ? <a href={`mailto:${c.email}`} className="focus-ring rounded-sm text-accent hover:underline" dir="ltr">{c.email}</a> : '—' },
+    { label: t('columns.createdAt'), value: formatLongDate(locale, c.createdAt, tz) },
+    ...(c.approvedAt ? [{ label: t('platformClinic.approvedOn'), value: formatLongDate(locale, c.approvedAt, tz) }] : []),
+  ];
+  const usage = [
+    { id: 'doctors', label: t('platformClinic.doctorsUsage'), ...usageOf(c.usage.doctors, c.limits.maxDoctors) },
+    { id: 'staff', label: t('platformClinic.staffUsage'), ...usageOf(c.usage.staff, c.limits.maxStaff) },
+    { id: 'sms', label: t('platformClinic.smsThisMonth'), ...usageOf(c.usage.smsThisMonth, c.limits.monthlySmsQuota) },
   ];
 
   return (
     <>
       <PageHeader
-        title={clinic.displayName}
-        description={<span dir="ltr">{clinic.slug}</span>}
+        title={c.displayName}
+        description={<span className="flex flex-wrap items-center gap-2"><span dir="ltr">{c.slug}</span><Badge tone={CLINIC_TONE[c.status]} dot>{t(`clinicStatus.${c.status}`)}</Badge></span>}
         meta={
           <Link href="/platform" className="focus-ring inline-flex items-center gap-1 rounded-sm text-small text-ink-muted hover:text-ink">
             <ArrowLeft aria-hidden className="size-4 flip-rtl" />
             {t('platformClinic.back')}
           </Link>
         }
-        actions={<ClinicStatusActions clinic={{ id: clinic.id, name: clinic.displayName, status: clinic.status }} next={nextClinicStatuses(clinic.status)} />}
+        actions={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {c.status !== 'closed' ? (
+              <ClinicEditDialog
+                clinicId={c.id}
+                defaultOpen={editRequested}
+                closeHref={`/platform/clinics/${c.id}`}
+                values={{ displayName: c.displayName, legalName: c.legalName, ice: c.ice, city: c.city, addressLine: c.addressLine, phone: c.phone, email: c.email }}
+              />
+            ) : null}
+            <ClinicStatusActions clinic={{ id: c.id, name: c.displayName, status: c.status }} />
+          </div>
+        }
       />
-      {o?.openRequestPlanCode ? <InlineAlert tone="warning">{t('platformClinic.openRequest', { plan: o.openRequestPlanCode })}</InlineAlert> : null}
+      {reason ? (
+        <InlineAlert tone={c.status === 'closed' ? 'info' : 'danger'} title={t(c.status === 'closed' ? 'platformClinic.closureReason' : 'platformClinic.suspensionReason')}>
+          {reason}
+        </InlineAlert>
+      ) : null}
+      {c.openRequest ? (
+        <InlineAlert tone="warning" title={t('platformClinic.openRequest', { plan: name(c.openRequest.planNameFr, c.openRequest.planNameAr) })}>
+          {t('platformClinic.requestedOn', { date: formatShortDate(locale, c.openRequest.createdAt, tz) })}
+          {c.openRequest.note ? <> · {t('platformClinic.requestNote', { note: c.openRequest.note })}</> : null}
+        </InlineAlert>
+      ) : null}
+
       <MetricStrip
         label={t('platformClinic.activity')}
         metrics={[
-          { id: 'appointments', label: t('platform.appointments30d'), value: formatNumber(locale, o?.appointments30d ?? 0) },
-          { id: 'completed', label: t('platformClinic.completed30d'), value: formatNumber(locale, o?.completed30d ?? 0) },
-          { id: 'online', label: t('platformClinic.online30d'), value: formatNumber(locale, o?.onlineBookings30d ?? 0) },
-          { id: 'sms', label: t('platformClinic.smsThisMonth'), value: formatNumber(locale, o?.smsThisMonth ?? 0) },
-          { id: 'members', label: t('columns.members'), value: formatNumber(locale, o?.activeMembers ?? clinic.activeMembers) },
-          { id: 'doctors', label: t('columns.doctors'), value: formatNumber(locale, o?.activeDoctors ?? clinic.activeDoctors) },
-          { id: 'patients', label: t('platformClinic.patients'), value: formatNumber(locale, o?.patientsTotal ?? 0) },
+          { id: 'appointments', label: t('platform.appointments30d'), value: formatNumber(locale, c.activity.appointments30d) },
+          { id: 'completed', label: t('platformClinic.completed30d'), value: formatNumber(locale, c.activity.completed30d) },
+          { id: 'online', label: t('platformClinic.online30d'), value: formatNumber(locale, c.activity.onlineBookings30d) },
+          { id: 'patients', label: t('platformClinic.patients'), value: formatNumber(locale, c.activity.patientsTotal) },
         ]}
       />
       <p className="text-caption text-ink-subtle">{t('platformClinic.countsOnly')}</p>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <Section id="subscription" title={t('platformClinic.subscription')}>
-          <div className="rounded-lg border border-line bg-surface p-4"><DetailList items={details} /></div>
+
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+        <Section id="contacts" title={t('platformClinic.contactTitle')}>
+          <div className="grid gap-4 rounded-xl border border-line bg-surface p-4 shadow-xs">
+            <DetailList items={contactDetails} />
+            <div className="grid gap-2 border-t border-line pt-3">
+              <h3 className="text-small font-medium text-ink">{t('platformClinic.owners')}</h3>
+              {c.owners.length === 0 ? (
+                <p className="text-small text-ink-muted">{t('platformClinic.noOwner')}</p>
+              ) : (
+                <ul className="grid gap-2">
+                  {c.owners.map((o) => (
+                    <li key={o.email} className="grid gap-0.5 text-small">
+                      <span className="text-ink">{o.name ?? '—'} <span className="text-ink-subtle">· {t('platformClinic.ownerSince', { date: formatShortDate(locale, o.since, tz) })}</span></span>
+                      <span className="flex flex-wrap gap-x-3">
+                        <a href={`mailto:${o.email}`} className="focus-ring inline-flex items-center gap-1 rounded-sm text-accent hover:underline" dir="ltr"><Mail aria-hidden className="size-3.5" />{o.email}</a>
+                        {o.phone ? <a href={`tel:${o.phone}`} className="focus-ring inline-flex items-center gap-1 rounded-sm text-accent hover:underline" dir="ltr"><Phone aria-hidden className="size-3.5" />{formatPhone(o.phone)}</a> : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
         </Section>
-        <Section id="manage" title={t('platformClinic.manage')} description={t('platformClinic.manageHint')}>
-          <div className="grid gap-6 rounded-lg border border-line bg-surface p-4">
-            <SubscriptionForm
-              clinicId={clinic.id}
-              plans={planOptions}
-              current={{
-                planCode: o?.planCode ?? null,
-                status: o?.subscriptionStatus ?? null,
-                periodStart: periodStart || todayLocal,
-                periodEnd: lastDay(o?.periodEnd ?? null, tz) || addDays(todayLocal, 29),
-                trialEndsOn: lastDay(o?.trialEndsAt ?? null, tz),
-              }}
-            />
-            <div className="grid gap-2 border-t border-line pt-4">
-              <h3 className="text-heading text-ink">{t('platformClinic.payment')}</h3>
-              <p className="text-small text-ink-muted">{t('platformClinic.paymentHint')}</p>
-              <MarkPaidForm clinicId={clinic.id} defaultUntil={addDays(lastDay(o?.periodEnd ?? null, tz) || todayLocal, 30)} />
+
+        <Section id="subscription" title={t('platformClinic.subscription')}>
+          <div className="grid gap-4 rounded-xl border border-line bg-surface p-4 shadow-xs">
+            <DetailList items={subscriptionDetails} />
+            <div className="grid gap-2 border-t border-line pt-3">
+              <h3 className="text-small font-medium text-ink">{t('platformClinic.usageTitle')}</h3>
+              <dl className="grid gap-1.5">
+                {usage.map((u) => (
+                  <div key={u.id} className="flex items-baseline justify-between gap-3 text-small">
+                    <dt className="text-ink-muted">{u.label}</dt>
+                    <dd className={cn('tabular', u.over ? 'font-medium text-danger' : 'text-ink')}>
+                      {u.limit === null
+                        ? `${formatNumber(locale, u.used)} · ${t('platformClinic.unlimited')}`
+                        : `${formatNumber(locale, u.used)} / ${formatNumber(locale, u.limit)}`}
+                      {u.over ? <span className="ms-1">({t('platformClinic.overLimit')})</span> : null}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
         </Section>
       </div>
+
+      <Section id="manage" title={t('platformClinic.manage')} description={t('platformClinic.manageHint')}>
+        <div className="grid gap-6 rounded-xl border border-line bg-surface p-4 shadow-xs lg:grid-cols-2">
+          <SubscriptionForm
+            clinicId={c.id}
+            plans={planOptions}
+            current={{
+              planCode: sub?.planCode ?? null,
+              status: sub?.status ?? null,
+              // The current period's first day when there is one, so changing only the plan keeps the period.
+              periodStart: sub?.periodStart ? today(tz, new Date(sub.periodStart)) : todayLocal,
+              periodEnd: lastDay(sub?.periodEnd ?? null, tz) || addDays(todayLocal, 29),
+              trialEndsOn: lastDay(sub?.trialEndsAt ?? null, tz),
+            }}
+          />
+          <div className="grid content-start gap-2 lg:border-s lg:border-line lg:ps-6">
+            <h3 className="text-heading text-ink">{t('platformClinic.payment')}</h3>
+            <p className="text-small text-ink-muted">{t('platformClinic.paymentHint')}</p>
+            <MarkPaidForm clinicId={c.id} defaultUntil={addDays(lastDay(sub?.periodEnd ?? null, tz) || todayLocal, 30)} />
+          </div>
+        </div>
+      </Section>
+
+      <Section id="history" title={t('platformClinic.historyTitle')}>
+        <div className="overflow-x-auto rounded-xl border border-line bg-surface shadow-xs">
+          <table className="w-full border-collapse text-body">
+            <caption className="sr-only">{t('platformClinic.historyTitle')}</caption>
+            <thead className="bg-surface-muted text-caption text-ink-muted">
+              <tr className="border-b border-line">
+                <th scope="col" className="h-9 px-3 text-start font-medium">{t('platformClinic.historyStarted')}</th>
+                <th scope="col" className="h-9 px-3 text-start font-medium">{t('subscription.plan')}</th>
+                <th scope="col" className="h-9 px-3 text-start font-medium">{t('subscription.statusLabel')}</th>
+                <th scope="col" className="h-9 px-3 text-start font-medium">{t('platformClinic.historyPeriod')}</th>
+                <th scope="col" className="hidden h-9 px-3 text-start font-medium md:table-cell">{t('platformClinic.notes')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {c.history.map((h) => (
+                <tr key={h.startedAt} className="border-b border-line last:border-b-0">
+                  <td className="h-10 px-3 tabular">{formatShortDate(locale, h.startedAt, tz)}</td>
+                  <td className="h-10 px-3" dir="ltr">{h.planCode}</td>
+                  <td className="h-10 px-3"><Badge tone={SUBSCRIPTION_TONE[h.status]}>{t(`subscription.status.${h.status}`)}</Badge></td>
+                  <td className="h-10 px-3 tabular text-small text-ink-muted">
+                    {h.periodStart && h.periodEnd
+                      ? `${formatShortDate(locale, h.periodStart, tz)} – ${formatShortDate(locale, new Date(new Date(h.periodEnd).getTime() - 1), tz)}`
+                      : h.trialEndsAt ? t('platformClinic.trialUntil', { date: formatShortDate(locale, new Date(new Date(h.trialEndsAt).getTime() - 1), tz) }) : '—'}
+                  </td>
+                  <td className="hidden h-10 px-3 text-small text-ink-muted md:table-cell">{h.notes ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section id="activity-history" title={t('platformClinic.activityHistory')} description={t('platformClinic.activityHistoryHint')}>
+        <div className="rounded-xl border border-line bg-surface shadow-xs">
+          {history.status !== 'ok' ? (
+            <ErrorState title={t('states.errorTitle')} description={history.status === 'error' ? t(`errors.${history.code}`) : t('states.unavailableBody')} />
+          ) : history.data.length === 0 ? (
+            <EmptyState icon={History} title={t('platformClinic.historyEmpty')} />
+          ) : (
+            <ol className="divide-y divide-line">
+              {history.data.map((h, i) => (
+                <li key={`${h.occurredAt}-${i}`} className="grid gap-1 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,12rem)] sm:items-baseline sm:gap-4">
+                  <time dateTime={h.occurredAt} className="tabular text-small text-ink-muted">{formatDateTime(locale, h.occurredAt, tz)}</time>
+                  <span className="grid min-w-0 gap-0.5">
+                    <span className="text-body text-ink">{t(`platformClinic.operation.${h.operation}`, { entity: t(`platformClinic.entity.${h.entity}`) })}</span>
+                    {h.changedFields.length > 0 ? (
+                      <span className="text-caption text-ink-subtle" dir="ltr">{t('platformClinic.fields', { fields: h.changedFields.join(', ') })}</span>
+                    ) : null}
+                  </span>
+                  <span className="min-w-0 truncate text-small text-ink-muted">{actorLabel(h, t)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </Section>
     </>
   );
+}
+
+function actorLabel(h: ClinicHistoryEntry, t: Awaited<ReturnType<typeof getTranslations>>): string {
+  const role = t(`platformClinic.actor.${h.actorType}`);
+  return h.actorName ? `${role} · ${h.actorName}` : role;
 }

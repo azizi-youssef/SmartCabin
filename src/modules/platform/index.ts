@@ -62,20 +62,6 @@ export async function loadPlatformClinics(): Promise<Loaded<PlatformClinic[]>> {
   };
 }
 
-/** Allowed next statuses (mirrors platform_set_clinic_status; the database re-validates). */
-export function nextClinicStatuses(status: ClinicStatus): ClinicStatus[] {
-  switch (status) {
-    case 'pending_approval':
-      return ['active', 'closed'];
-    case 'active':
-      return ['suspended', 'closed'];
-    case 'suspended':
-      return ['active', 'closed'];
-    case 'closed':
-      return [];
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Module 12: subscriptions, plans and per-clinic counts (platform admins with MFA only)
 // ---------------------------------------------------------------------------
