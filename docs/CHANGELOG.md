@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Nothing has been releas
 
 ## [Unreleased]
 
+### Added — Prescriptions (2026-11-26)
+
+Migration 0048 and [PRESCRIPTIONS.md](PRESCRIPTIONS.md). A doctor drafts, signs, cancels, corrects and prints prescriptions; SmartCabin proposes and checks nothing. Statuses draft, signed, cancelled, archived; a signed prescription is immutable even for the database owner, a correction is a new version that replaces the signed one when it is signed; gapless numbers `ORD-<year>-00001`; an integrity hash (not a legal signature, and the documents say so). Permissions `prescriptions.view` / `.write` held to MFA (owners and the doctor role; only an active doctor of the clinic prescribes, only the author changes a prescription); every sensitive action audited without content. A professional A4 PDF (`pdf-lib`, Latin text only) kept in a private table and served through a two-minute signed link that also needs the person's session; a browser print page in French and Arabic. A "Dossier / Ordonnances" tab bar on the patient file, the doctor's drafts on their page. `DOCUMENT_URL_SECRET` is a new server secret (see `.env.example`). The MFA-marked permissions are now 10. 14 database tests, 10 unit tests, an end-to-end spec. Not done: PDF with Arabic text, a qualified electronic signature, patient access.
+
 ### Added — E-mail to a person when the platform changes their access (2026-11-26)
 
 Migrations 0046 (event values) and 0047: blocking or allowing sign-in, suspending, reactivating or removing a membership now sends one e-mail to the person concerned, through the existing pipeline and signed worker (fr/ar), also when they are no longer a member. At most one per event every 5 minutes, skipped as stale if the state changed meanwhile, never with the platform's written reason; a role change sends nothing. `jobs_claim_notifications` is replaced again (0044 body, two changes). 6 database tests. [SUPER_ADMIN_CONSOLE.md](SUPER_ADMIN_CONSOLE.md) §7.

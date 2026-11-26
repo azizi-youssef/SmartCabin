@@ -12,6 +12,7 @@ import { localizedName } from '@/modules/catalog/names';
 import { loadCatalog } from '@/modules/catalog/queries';
 import { loadDayQueue, loadDurationSpreads } from '@/modules/reception/queries';
 import { waitingOrder } from '@/modules/reception/queue';
+import { PrescriptionDrafts } from '@/modules/prescriptions/ui/prescription-drafts';
 import { QueueConsole, type ConsoleEntry } from '@/modules/reception/ui/queue-console';
 import { AutoRefresh } from '@/modules/reception/ui/queue-controls';
 import { QueueLive } from '@/modules/reception/ui/queue-live';
@@ -119,6 +120,7 @@ export default async function DoctorPage({
   return (
     <>
       {header}
+      <PrescriptionDrafts workspace={ws} />
       <MetricStrip
         label={t('doctor.metricsLabel')}
         metrics={[

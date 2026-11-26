@@ -111,7 +111,8 @@ describe('medical records (migration 0035)', () => {
       expect(locked.permissions).toContain('patients.view');
       expect(locked.permissions).not.toContain('medical_records.view');
       expect(locked.permissions).not.toContain('medical_records.write');
-      expect(locked.mfa_locked_permissions).toEqual(['medical_records.view', 'medical_records.write']);
+      // The record and, since migration 0048, the prescriptions: both wait for MFA.
+      expect(locked.mfa_locked_permissions).toEqual(['medical_records.view', 'medical_records.write', 'prescriptions.view', 'prescriptions.write']);
 
       // The same doctor with MFA.
       await actAs(db, asUser(w.users.doctorA, 'aal2'));

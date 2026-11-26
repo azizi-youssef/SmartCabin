@@ -28,7 +28,7 @@ describe('MFA marks (🔐)', () => {
     await withRollback(pool, async (db) => {
       await actAs(db, asPostgres);
       const held = (await db.query<{ key: string }>('select key from public.permissions where requires_mfa')).rows.map((r) => r.key).sort();
-      expect(held).toHaveLength(8);
+      expect(held).toHaveLength(10);
       expect(marked).toEqual(held);
     });
   });

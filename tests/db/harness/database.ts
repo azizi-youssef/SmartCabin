@@ -22,7 +22,10 @@ export async function migrate(url: string, log: (line: string) => void = () => u
   await client.connect();
   try {
     await client.query(readFileSync(SHIM, 'utf8'));
-    const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
+    // TEST_SKIP_MIGRATIONS=<prefix>,<prefix>: leaves out migrations whose file name starts with one of the prefixes.
+    // For a migration still being written elsewhere that does not apply yet, so the others can be tested meanwhile.
+    const skipped = (process.env['TEST_SKIP_MIGRATIONS'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql') && !skipped.some((prefix) => f.startsWith(prefix))).sort();
     for (const file of files) {
       try {
         await client.query('begin');

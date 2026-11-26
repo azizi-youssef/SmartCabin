@@ -14,6 +14,7 @@ import { loadConsents, loadDuplicates, loadMergedSources, loadPatient, loadPatie
 import { CONSENT_PURPOSES } from '@/modules/patients/schemas';
 import { ArchiveButton, ConsentToggle, EditPatientDialog, MergeButton } from '@/modules/patients/ui/patient-detail';
 import { PatientMedicalSection } from '@/modules/patients/ui/patient-medical-section';
+import { PatientTabs } from '@/modules/patients/ui/patient-tabs';
 import { can, loadWorkspace, needsMfa } from '@/modules/tenancy/workspace';
 import { formatDateTime, formatLocalDay, formatShortDate } from '@/shared/lib/format';
 import { formatPhone } from '@/shared/lib/phone';
@@ -152,6 +153,8 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
         </InlineAlert>
       ) : null}
       {sources.length > 0 ? <InlineAlert tone="info">{t('patientDetail.includesMerged', { count: sources.length })}</InlineAlert> : null}
+
+      <PatientTabs slug={ws.clinic.slug} patientId={p.id} active="file" showPrescriptions={can(ws, 'prescriptions.view') || needsMfa(ws, 'prescriptions.view')} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <div className="grid content-start gap-6">

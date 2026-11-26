@@ -87,6 +87,8 @@ Columns: **OWN** clinic owner · **ADM** clinic admin · **DOC** doctor · **REC
 | `dsr.submit` | — | — | — | — | — | 🔹 | — | P1 |
 | `medical_records.view` | ✅🔐 | — | 🔹🔐 | — | — | — | — | Medical history and consultation notes (migration 0035). DOC: own patients only, and with MFA (migration 0039): without it, the patient file offers to set it up. Reading writes `patient.medical_file_viewed` to the audit log |
 | `medical_records.write` | ✅🔐 | — | 🔹🔐 | — | — | — | — | DOC: own patients only, notes signed as one of their own doctors. Notes are append-only |
+| `prescriptions.view` | ✅🔐 | — | 🔹🔐 | — | — | — | — | Prescriptions and their documents (migration 0048). DOC: own patients only. Reading writes `prescription.viewed`, `patient.prescriptions_viewed` and `prescription.document_downloaded` to the audit log |
+| `prescriptions.write` | ✅🔐 | — | 🔹🔐 | — | — | — | — | Create, sign, cancel, correct, archive. Only an active doctor of the clinic prescribes (an owner who is not a practitioner cannot), and only the prescription's own author changes it. DOC: own patients only. A signed prescription is immutable; a correction is a new version |
 
 ### 3.4 Appointments
 
