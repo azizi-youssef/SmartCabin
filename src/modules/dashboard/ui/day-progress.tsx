@@ -21,7 +21,7 @@ export function DayProgress({ done, expected, label, className }: { done: number
       </div>
       <div className="flex items-center justify-between gap-2">
         <span className="text-caption text-ink-muted">{label}</span>
-        <span className="text-caption tabular text-ink-subtle">{done}/{expected}</span>
+        <span className="text-caption tabular text-ink-muted">{done}/{expected}</span>
       </div>
     </div>
   );

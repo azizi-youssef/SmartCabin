@@ -34,7 +34,8 @@ describe('day summary (counts from records only)', () => {
       { status: 'cancelled', source: 'staff' },
       { status: 'checked_in', source: 'staff' },
     ]);
-    expect(summary).toEqual({ total: 6, upcoming: 1, inClinic: 1, completed: 2, cancelled: 1, noShow: 1, noShowRate: 0.5 });
+    // `active` is everything but the cancelled one: 1 upcoming + 1 in clinic + 2 completed + 1 no-show.
+    expect(summary).toEqual({ total: 6, active: 5, upcoming: 1, inClinic: 1, completed: 2, cancelled: 1, noShow: 1, noShowRate: 0.5 });
   });
 
   it('counts patients who left before consultation in the no-show denominator (K4)', () => {
@@ -46,6 +47,12 @@ describe('day summary (counts from records only)', () => {
       { status: 'cancelled', source: 'walk_in', cancellationReason: 'left_before_consultation' },
     ]);
     expect(summary.noShowRate).toBeCloseTo(1 / 3);
+  });
+
+  it('does not count cancelled appointments as active (the demo day: one cancelled, nothing else)', () => {
+    const summary = summarizeDay([{ status: 'cancelled', source: 'staff' }]);
+    expect(summary).toMatchObject({ total: 1, active: 0, cancelled: 1, upcoming: 0, inClinic: 0, completed: 0 });
+    expect(summarizeDay([]).active).toBe(0);
   });
 
   it('returns no rate (not zero) when nothing can be measured', () => {

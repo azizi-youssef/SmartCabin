@@ -1,4 +1,4 @@
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, ShieldCheck } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 
@@ -14,11 +14,12 @@ import { loadConsents, loadDuplicates, loadMergedSources, loadPatient, loadPatie
 import { CONSENT_PURPOSES } from '@/modules/patients/schemas';
 import { ArchiveButton, ConsentToggle, EditPatientDialog, MergeButton } from '@/modules/patients/ui/patient-detail';
 import { PatientMedicalSection } from '@/modules/patients/ui/patient-medical-section';
-import { can, loadWorkspace } from '@/modules/tenancy/workspace';
+import { can, loadWorkspace, needsMfa } from '@/modules/tenancy/workspace';
 import { formatDateTime, formatLocalDay, formatShortDate } from '@/shared/lib/format';
 import { formatPhone } from '@/shared/lib/phone';
 import { today } from '@/shared/lib/time';
 import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
 import { DataTable, type Column } from '@/shared/ui/data-table';
 import { DetailList, PageHeader, Section } from '@/shared/ui/layout';
 import { EmptyState, ErrorState, InlineAlert } from '@/shared/ui/states';
@@ -201,8 +202,23 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
         </div>
 
         <div className="grid content-start gap-6">
+          {needsMfa(ws, 'medical_records.view') ? (
+            // BR-T-06: the role may read the medical record, but only from an MFA session (migration 0039).
+            <Section id="medical-file" title={t('patientDetail.medicalFile')}>
+              <div className="grid justify-items-start gap-3 rounded-lg border border-line bg-surface p-4">
+                <div className="flex gap-2.5">
+                  <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
+                  <p className="text-body text-ink">{t('patientDetail.medicalMfaRequired')}</p>
+                </div>
+                <Button asChild variant="secondary" size="sm">
+                  <Link href="/mfa">{t('patientDetail.medicalMfaAction')}</Link>
+                </Button>
+              </div>
+            </Section>
+          ) : null}
+
           {medicalFile && medicalFile.status === 'ok' ? (
-            <Section id="medical-file" title={locale === 'ar' ? 'السجل الطبي والملاحظات' : 'Dossier Médical'}>
+            <Section id="medical-file" title={t('patientDetail.medicalFile')}>
               <PatientMedicalSection
                 clinicSlug={ws.clinic.slug}
                 patientId={p.id}

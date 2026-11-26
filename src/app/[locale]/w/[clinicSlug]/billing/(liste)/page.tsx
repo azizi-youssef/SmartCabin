@@ -18,7 +18,7 @@ import { Input } from '@/shared/ui/form-controls';
 import { PageHeader } from '@/shared/ui/layout';
 import { EmptyState, ErrorState } from '@/shared/ui/states';
 
-import { LoadFailure } from '../_lib/page-state';
+import { LoadFailure } from '../../_lib/page-state';
 
 export async function generateMetadata() {
   const t = await getTranslations('billing');

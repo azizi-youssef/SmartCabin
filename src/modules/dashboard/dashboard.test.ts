@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { attentionItems, daysUntil } from './attention';
-import { countChange, isFavourable, rateChange } from './trend';
+import { formatDelta, isFavourable, rateChange } from './trend';
 
 describe('"À traiter" items', () => {
   const base = '/w/cabinet';
@@ -49,11 +49,35 @@ describe('"À traiter" items', () => {
 });
 
 describe('week-over-week changes', () => {
-  it('compares counts relatively, and gives no change without a base', () => {
-    expect(countChange(12, 10)).toEqual({ direction: 'up', amount: 0.2 });
-    expect(countChange(8, 10)).toEqual({ direction: 'down', amount: -0.2 });
-    expect(countChange(10, 10)?.direction).toBe('flat');
-    expect(countChange(5, 0)).toBeNull();
+  it('says 0 → 0 is unchanged, never "no comparable period"', () => {
+    expect(formatDelta(0, 0)).toEqual({ kind: 'unchanged', direction: 'flat', value: 0 });
+    expect(formatDelta(7, 7)).toEqual({ kind: 'unchanged', direction: 'flat', value: 7 });
+  });
+
+  it('gives the difference, not a percentage, when the previous period is under 10', () => {
+    expect(formatDelta(2, 1)).toEqual({ kind: 'absolute', direction: 'up', value: 1 });
+    expect(formatDelta(3, 5)).toEqual({ kind: 'absolute', direction: 'down', value: -2 });
+    // Nothing last period is still a period: 0 → 3 is +3, not "no comparable period".
+    expect(formatDelta(3, 0)).toEqual({ kind: 'absolute', direction: 'up', value: 3 });
+    expect(formatDelta(0, 9)).toEqual({ kind: 'absolute', direction: 'down', value: -9 });
+  });
+
+  it('switches to a relative change from a previous value of 10', () => {
+    expect(formatDelta(15, 10)).toEqual({ kind: 'percent', direction: 'up', value: 0.5 });
+    expect(formatDelta(6, 12)).toEqual({ kind: 'percent', direction: 'down', value: -0.5 });
+    // 9 is still a handful, 10 is not.
+    expect(formatDelta(18, 9).kind).toBe('absolute');
+    expect(formatDelta(20, 10).kind).toBe('percent');
+  });
+
+  it('has nothing to say only when there is truly no data for the previous period', () => {
+    expect(formatDelta(5, null)).toEqual({ kind: 'none', direction: 'flat', value: 0 });
+    expect(formatDelta(0, null).kind).toBe('none');
+  });
+
+  it('does not announce a change that rounds to 0 %', () => {
+    expect(formatDelta(1001, 1000).kind).toBe('unchanged');
+    expect(formatDelta(1010, 1000).kind).toBe('percent');
   });
 
   it('compares rates in points, and gives no change when a rate is unknown', () => {
@@ -64,8 +88,8 @@ describe('week-over-week changes', () => {
   });
 
   it('knows which direction is good news', () => {
-    expect(isFavourable({ direction: 'up', amount: 0.2 }, true)).toBe(true);
-    expect(isFavourable({ direction: 'up', amount: 2 }, false)).toBe(false);
-    expect(isFavourable({ direction: 'flat', amount: 0 }, true)).toBeNull();
+    expect(isFavourable({ direction: 'up' }, true)).toBe(true);
+    expect(isFavourable({ direction: 'up' }, false)).toBe(false);
+    expect(isFavourable({ direction: 'flat' }, true)).toBeNull();
   });
 });

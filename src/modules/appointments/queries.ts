@@ -49,38 +49,7 @@ const row = z.object({
     .nullable(),
 });
 
-/**
- * Appointments of one clinic-local day, ordered by time. RLS scopes the rows to what the
- * caller may see (a practitioner-only doctor gets their own agenda only).
- */
-export async function loadDayAppointments(params: {
-  clinicId: string;
-  day: string;
-  timeZone: string;
-  doctorIds?: string[];
-}): Promise<Loaded<DayAppointment[]>> {
-  const supabase = await getSupabase();
-  if (!supabase) return { status: 'unavailable' };
-  const { start, end } = localDayRange(params.day, params.timeZone);
-
-  let query = supabase
-    .from('appointments')
-    .select(
-      'id, starts_at, ends_at, status, source, is_overbooked, version, doctor_id, service_id, price_mad, cancellation_reason, ' +
-        'patient:patients!appointments_patient_fkey(id, first_name, last_name, file_number, phone_e164)',
-    )
-    .eq('clinic_id', params.clinicId)
-    .gte('starts_at', start.toISOString())
-    .lt('starts_at', end.toISOString())
-    .order('starts_at')
-    .limit(500);
-  if (params.doctorIds) query = query.in('doctor_id', params.doctorIds);
-
-  const { data, error } = await query;
-  if (error) {
-    const code = toErrorCode(error);
-    return code === 'UNAVAILABLE' ? { status: 'unavailable' } : { status: 'error', code };
-  }
+function toDayAppointments(data: unknown): Loaded<DayAppointment[]> {
   const parsed = z.array(row).safeParse(data);
   if (!parsed.success) return { status: 'error', code: 'INTERNAL' };
   return {
@@ -108,6 +77,75 @@ export async function loadDayAppointments(params: {
         : null,
     })),
   };
+}
+
+/**
+ * Appointments of one clinic-local day, ordered by time. RLS scopes the rows to what the
+ * caller may see (a practitioner-only doctor gets their own agenda only).
+ */
+export async function loadDayAppointments(params: {
+  clinicId: string;
+  day: string;
+  timeZone: string;
+  doctorIds?: string[];
+}): Promise<Loaded<DayAppointment[]>> {
+  const supabase = await getSupabase();
+  if (!supabase) return { status: 'unavailable' };
+  const { start, end } = localDayRange(params.day, params.timeZone);
+
+  let query = supabase
+    .from('appointments')
+    // Written out (not a shared constant): tests/db/app-contract.test.ts checks every select against the schema.
+    .select(
+      'id, starts_at, ends_at, status, source, is_overbooked, version, doctor_id, service_id, price_mad, cancellation_reason, ' +
+        'patient:patients!appointments_patient_fkey(id, first_name, last_name, file_number, phone_e164)',
+    )
+    .eq('clinic_id', params.clinicId)
+    .gte('starts_at', start.toISOString())
+    .lt('starts_at', end.toISOString())
+    .order('starts_at')
+    .limit(500);
+  if (params.doctorIds) query = query.in('doctor_id', params.doctorIds);
+
+  const { data, error } = await query;
+  if (error) {
+    const code = toErrorCode(error);
+    return code === 'UNAVAILABLE' ? { status: 'unavailable' } : { status: 'error', code };
+  }
+  return toDayAppointments(data);
+}
+
+/**
+ * The next appointments still to come after a clinic-local day (pending, confirmed), soonest first, for the
+ * dashboard when nothing is left today. Same table, same RLS scoping as the day's list; only a few rows.
+ */
+export async function loadUpcomingAppointments(params: {
+  clinicId: string;
+  afterDay: string;
+  timeZone: string;
+  limit?: number;
+}): Promise<Loaded<DayAppointment[]>> {
+  const supabase = await getSupabase();
+  if (!supabase) return { status: 'unavailable' };
+  const { end } = localDayRange(params.afterDay, params.timeZone);
+
+  const { data, error } = await supabase
+    .from('appointments')
+    // Written out (not a shared constant): tests/db/app-contract.test.ts checks every select against the schema.
+    .select(
+      'id, starts_at, ends_at, status, source, is_overbooked, version, doctor_id, service_id, price_mad, cancellation_reason, ' +
+        'patient:patients!appointments_patient_fkey(id, first_name, last_name, file_number, phone_e164)',
+    )
+    .eq('clinic_id', params.clinicId)
+    .in('status', ['pending', 'confirmed'])
+    .gte('starts_at', end.toISOString())
+    .order('starts_at')
+    .limit(params.limit ?? 5);
+  if (error) {
+    const code = toErrorCode(error);
+    return code === 'UNAVAILABLE' ? { status: 'unavailable' } : { status: 'error', code };
+  }
+  return toDayAppointments(data);
 }
 
 /** Grace period before a no-show can be recorded (clinic setting). */

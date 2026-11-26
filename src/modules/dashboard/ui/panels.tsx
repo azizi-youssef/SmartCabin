@@ -8,22 +8,27 @@ import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { periodRange, ratio } from '@/modules/analytics/kpi';
 import { loadKpis, type KpiRow } from '@/modules/analytics/queries';
-import { loadDayQueue } from '@/modules/reception/queries';
+import type { loadDayQueue } from '@/modules/reception/queries';
 import { waitingOrder } from '@/modules/reception/queue';
+import { FlowButton } from '@/modules/reception/ui/queue-controls';
 import { loadMySubscription } from '@/modules/subscriptions/queries';
 import { loadBookingPolicy, loadDpaStatus } from '@/modules/tenancy/queries';
 import { cn } from '@/shared/lib/cn';
-import { formatDateTime, formatMoney, formatNumber, formatPercent } from '@/shared/lib/format';
+import { formatDateTime, formatLocalDay, formatMoney, formatNumber, formatPercent, formatWeekdayName } from '@/shared/lib/format';
 import { Badge, type BadgeTone } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/states';
+import { Tooltip } from '@/shared/ui/tooltip';
 
 import { attentionItems, daysUntil, type AttentionTone } from '../attention';
 import { loadMoneyDue, loadPendingRequests } from '../queries';
-import { countChange, isFavourable, rateChange, type Change } from '../trend';
+import { describeDelta, formatDelta, isFavourable, rateChange, type Delta, type Direction } from '../trend';
+import { weekBars } from '../week-chart';
 
 /*
  * Dashboard panels (server components). Each loads its own data, so the page streams them in
  * behind placeholders of the same shape; each loads only what the caller's role may see.
+ * Secondary text uses `text-ink-muted` (6.6:1 on the page background); `ink-subtle` is 4.3:1 there.
  */
 
 /** The part of the workspace the panels need (no Supabase client, no session token). */
@@ -34,6 +39,10 @@ export interface DashboardScope {
   today: string;
   can: (permission: string) => boolean;
   doctorNames: ReadonlyMap<string, string>;
+  /** The caller's own doctor records in this clinic (empty for roles that are not practitioners). */
+  myDoctorIds: readonly string[];
+  /** A doctor-role member: their own day is the doctor's console, and the page's main button leads there. */
+  practitionerOnly: boolean;
 }
 
 function PanelFrame({ title, action, children, labelledBy }: { title: string; action?: ReactNode; children: ReactNode; labelledBy: string }) {
@@ -48,13 +57,16 @@ function PanelFrame({ title, action, children, labelledBy }: { title: string; ac
   );
 }
 
-/** One-line note in a panel's frame (empty or unavailable), with the same look everywhere. */
-function PanelNote({ icon: Icon = Info, children }: { icon?: LucideIcon; children: ReactNode }) {
+/** A note in a panel's frame (empty or unavailable), with an action when there is one to offer. */
+function PanelNote({ icon: Icon = Info, children, action }: { icon?: LucideIcon; children: ReactNode; action?: ReactNode }) {
   return (
-    <p className="flex items-start gap-2 rounded-xl border border-line bg-surface-muted/50 px-4 py-3.5 text-small text-ink-muted">
-      <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-subtle" />
-      <span>{children}</span>
-    </p>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-lg border border-line bg-surface-muted/50 px-4 py-3">
+      <p className="flex min-w-0 flex-1 items-start gap-2 text-small text-ink-muted">
+        <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-subtle" />
+        <span>{children}</span>
+      </p>
+      {action}
+    </div>
   );
 }
 
@@ -72,7 +84,7 @@ export function PanelSkeleton({ rows = 3, title }: { rows?: number; title: strin
   return (
     <div className="grid content-start gap-3" aria-busy="true" aria-label={title}>
       <Skeleton className="h-5 w-36" />
-      <div className="grid gap-0 overflow-hidden rounded-xl border border-line bg-surface">
+      <div className="grid gap-0 overflow-hidden rounded-lg border border-line bg-surface">
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="border-b border-line px-4 py-3.5 last:border-b-0">
             <Skeleton className="h-4 w-3/4" />
@@ -80,6 +92,23 @@ export function PanelSkeleton({ rows = 3, title }: { rows?: number; title: strin
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * "Périmètre : mes rendez-vous": a discreet label by the title for a practitioner-only member, with the
+ * full sentence in a tooltip (hover and keyboard focus) and, for screen readers, after the label.
+ */
+export async function ScopeBadge() {
+  const t = await getTranslations('dashboard');
+  return (
+    <Tooltip content={t('scopeOwn')}>
+      <span tabIndex={0} className="focus-ring inline-flex cursor-help items-center gap-1.5 rounded-sm border border-line bg-surface px-2 py-0.5 text-caption font-medium text-ink-muted">
+        <Info aria-hidden className="size-3.5 shrink-0" />
+        {t('scopeBadge')}
+        <span className="sr-only">. {t('scopeOwn')}</span>
+      </span>
+    </Tooltip>
   );
 }
 
@@ -114,12 +143,13 @@ export async function AttentionPanel({ scope, unresolvedToday }: { scope: Dashbo
   return (
     <PanelFrame title={t('dashboard.attention.title')} labelledBy="attention-title">
       {items.length === 0 ? (
-        <div className="flex items-center gap-2.5 rounded-xl border border-success-line bg-success-bg/40 px-4 py-3.5 text-body text-ink-muted">
+        // Nothing to do is not an event: one quiet line, not a box.
+        <p className="flex items-center gap-2 text-small text-ink-muted">
           <CheckCircle2 aria-hidden className="size-4 shrink-0 text-success" />
           {failed ? t('dashboard.attention.partial') : t('dashboard.attention.none')}
-        </div>
+        </p>
       ) : (
-        <ul className="grid overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
+        <ul className="grid overflow-hidden rounded-lg border border-line bg-surface">
           {items.map((item) => {
             const Icon = TONE_ICON[item.tone];
             const values = 'amount' in item.values ? { ...item.values, amount: formatMoney(locale, String(item.values['amount'])) } : item.values;
@@ -131,9 +161,9 @@ export async function AttentionPanel({ scope, unresolvedToday }: { scope: Dashbo
                     <span className="text-body font-semibold text-ink">{t(`dashboard.attention.${item.id}.title`, values)}</span>
                     <span className="text-small text-ink-muted">{t(`dashboard.attention.${item.id}.body`, values)}</span>
                   </span>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-surface px-2.5 py-1 text-caption font-medium text-ink shadow-xs border border-line group-hover:border-accent">
-                    {locale === 'ar' ? 'معالجة' : 'Traiter'}
-                    <ArrowRight aria-hidden="true" className="size-3 text-ink-subtle flip-rtl" />
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2.5 py-1 text-caption font-medium text-ink shadow-xs">
+                    {t('dashboard.attention.handle')}
+                    <ArrowRight aria-hidden="true" className="size-3 text-ink-muted flip-rtl" />
                   </span>
                 </Link>
                 {item.id === 'pendingRequests' && pending?.status === 'ok' ? (
@@ -159,11 +189,19 @@ export async function AttentionPanel({ scope, unresolvedToday }: { scope: Dashbo
 
 const SESSION_TONE: Record<string, BadgeTone> = { planned: 'neutral', open: 'success', paused: 'warning', closed: 'neutral' };
 
-/** "Files d'attente": each doctor's day right now (queue.view; a doctor sees their own). */
-export async function QueuePanel({ scope }: { scope: DashboardScope }) {
+/**
+ * "Files d'attente": each doctor's day right now (queue.view; a doctor sees their own). The queue is
+ * loaded by the page (it also decides the doctor's "Ouvrir ma journée" button), so it is passed in.
+ * When no day is open, the card offers to open one, except for a doctor-role member, whose page already
+ * has that button in its header (the same command twice on one screen would be noise): for an owner who
+ * is also a practitioner it is the console's command (`FlowButton` openDay); for anyone else it leads to
+ * reception, where those controls are.
+ */
+export async function QueuePanel({ scope, queue }: { scope: DashboardScope; queue: Awaited<ReturnType<typeof loadDayQueue>> }) {
   const t = await getTranslations();
-  const queue = await loadDayQueue(scope.clinicId, scope.today);
-  const action = scope.can('appointments.book') ? <PanelLink href={`/w/${scope.slug}/reception`}>{t('dashboard.openReception')}</PanelLink> : null;
+  const base = `/w/${scope.slug}`;
+  // A doctor's own queue is their console, not the front desk.
+  const action = scope.can('appointments.book') && !scope.practitionerOnly ? <PanelLink href={`${base}/reception`}>{t('dashboard.openReception')}</PanelLink> : null;
   if (queue.status !== 'ok') {
     return (
       <PanelFrame title={t('dashboard.queue.title')} labelledBy="queue-title" action={action}>
@@ -179,10 +217,22 @@ export async function QueuePanel({ scope }: { scope: DashboardScope }) {
       inConsultation: entries.find((e) => e.state === 'in_consultation')?.ticketNumber ?? null,
     };
   });
+
+  const myDoctorId = scope.myDoctorIds[0];
+  const openDay =
+    scope.practitionerOnly ? null
+    : scope.can('queue.manage_session') && myDoctorId ? (
+      <FlowButton kind="openDay" id={myDoctorId} variant="secondary" size="sm">{t('dashboard.queue.emptyAction')}</FlowButton>
+    ) : scope.can('appointments.view') ? (
+      <Button asChild variant="secondary" size="sm">
+        <Link href={`${base}/reception`}>{t('dashboard.queue.emptyAction')}</Link>
+      </Button>
+    ) : null;
+
   return (
     <PanelFrame title={t('dashboard.queue.title')} labelledBy="queue-title" action={action}>
       {rows.length === 0 ? (
-        <PanelNote icon={Users}>{t('dashboard.queue.empty')}</PanelNote>
+        <PanelNote icon={Users} action={openDay}>{t('dashboard.queue.empty')}</PanelNote>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
           <table className="w-full border-collapse text-body">
@@ -219,24 +269,61 @@ export async function QueuePanel({ scope }: { scope: DashboardScope }) {
   );
 }
 
-function ChangeLabel({ change, higherIsBetter, points, locale, t }: {
-  change: Change | null;
-  higherIsBetter: boolean;
-  points: boolean;
-  locale: Locale;
-  t: (key: string, values?: Record<string, string>) => string;
-}) {
-  if (!change) return <span className="text-caption text-ink-subtle">{t('dashboard.week.noBase')}</span>;
-  const good = isFavourable(change, higherIsBetter);
-  const Icon = change.direction === 'up' ? ArrowUpRight : change.direction === 'down' ? ArrowDownRight : Minus;
-  const value = points
-    ? t('dashboard.week.points', { value: `${change.amount > 0 ? '+' : ''}${formatNumber(locale, Math.round(change.amount * 10) / 10)}` })
-    : `${change.amount > 0 ? '+' : ''}${formatPercent(locale, change.amount)}`;
+/** What one row of "7 derniers jours" says under its figure, or nothing when there is nothing to say. */
+interface ChangeLine {
+  direction: Direction;
+  /** Good news, bad news, or neither (null). */
+  good: boolean | null;
+  text: string;
+}
+
+function ChangeText({ line }: { line: ChangeLine }) {
+  const Icon = line.direction === 'up' ? ArrowUpRight : line.direction === 'down' ? ArrowDownRight : Minus;
   return (
-    <span className={cn('inline-flex items-center gap-1 text-caption tabular', good === null ? 'text-ink-muted' : good ? 'text-success' : 'text-danger')}>
+    <span className={cn('inline-flex items-center gap-1 text-caption tabular', line.good === null ? 'text-ink-muted' : line.good ? 'text-success' : 'text-danger')}>
       <Icon aria-hidden className="size-3.5" />
-      {t(`dashboard.week.${change.direction}`, { value })}
+      {line.text}
     </span>
+  );
+}
+
+/**
+ * The week's appointments: the total and its change on top (the same figure as a row of the list under
+ * it, so it is not repeated there), then one bar per day (today in the accent colour) for the shape of the
+ * week. The bars are decorative; each day is a list item with a sentence for assistive technology.
+ */
+function WeekChart({
+  bars, locale, label, total, line, describe,
+}: {
+  bars: ReturnType<typeof weekBars>;
+  locale: Locale;
+  label: string;
+  total: string;
+  line: ChangeLine | null;
+  describe: (date: string, count: number) => string;
+}) {
+  return (
+    <figure className="grid gap-3 rounded-lg border border-line bg-surface px-4 py-3">
+      <figcaption className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
+        <span className="grid min-w-0 gap-0.5">
+          <span className="text-small text-ink-muted">{label}</span>
+          {line ? <ChangeText line={line} /> : null}
+        </span>
+        <span className="text-end text-heading tabular text-ink">{total}</span>
+      </figcaption>
+      <ol className="grid grid-cols-7 gap-1.5">
+        {bars.map((b) => (
+          <li key={b.day} className="grid min-w-0 justify-items-center gap-1">
+            <span aria-hidden className={cn('text-caption tabular', b.isToday ? 'font-semibold text-ink' : 'text-ink-muted')}>{formatNumber(locale, b.count)}</span>
+            <span aria-hidden className="flex h-14 w-full max-w-7 items-end rounded-sm bg-surface-sunken/60">
+              {b.percent > 0 ? <span className={cn('w-full rounded-sm', b.isToday ? 'bg-accent' : 'bg-nav-active/60')} style={{ height: `${b.percent}%` }} /> : null}
+            </span>
+            <span aria-hidden className={cn('max-w-full truncate text-caption', b.isToday ? 'font-semibold text-ink' : 'text-ink-muted')}>{formatWeekdayName(locale, b.weekday, 'short')}</span>
+            <span className="sr-only">{describe(formatLocalDay(locale, b.day, 'long'), b.count)}</span>
+          </li>
+        ))}
+      </ol>
+    </figure>
   );
 }
 
@@ -247,9 +334,10 @@ export async function WeekPanel({ scope }: { scope: DashboardScope }) {
   const current = periodRange('7d', scope.today);
   // The 7 days that end the day before the current window.
   const before = periodRange('7d', shiftDay(current.from, -1));
-  const [now, prev] = await Promise.all([
+  const [now, prev, days] = await Promise.all([
     loadKpis({ clinicId: scope.clinicId, from: current.from, to: current.to, group: 'total' }),
     loadKpis({ clinicId: scope.clinicId, from: before.from, to: before.to, group: 'total' }),
+    loadKpis({ clinicId: scope.clinicId, from: current.from, to: current.to, group: 'day' }),
   ]);
   const action = <PanelLink href={`/w/${scope.slug}/analytics?period=7d`}>{t('dashboard.week.details')}</PanelLink>;
   const a = now.status === 'ok' ? now.data[0] : undefined;
@@ -261,44 +349,74 @@ export async function WeekPanel({ scope }: { scope: DashboardScope }) {
       </PanelFrame>
     );
   }
+
+  const sign = (n: number) => (n > 0 ? '+' : '−');
+  const minutes = (n: number) => t('dashboard.week.minutes', { value: formatNumber(locale, n) });
+  /** A count against the same count a week earlier: formatDelta decides what is said, describeDelta words it. */
+  const countLine = (delta: Delta, higherIsBetter: boolean, unit?: (n: number) => string): ChangeLine | null => {
+    const words = describeDelta(delta, higherIsBetter, {
+      number: (n) => (unit ? unit(n) : formatNumber(locale, n)),
+      percent: (n) => formatPercent(locale, n),
+    });
+    return words ? { direction: words.direction, good: words.good, text: t(`dashboard.week.${words.key}`, { value: words.value }) } : null;
+  };
+  /** A rate against the same rate a week earlier, in points. */
+  const rateLine = (current: number | null, previous: number | null, higherIsBetter: boolean): ChangeLine | null => {
+    const change = rateChange(current, previous);
+    if (!change) return null;
+    if (change.direction === 'flat') return { direction: 'flat', good: null, text: t('dashboard.week.flat') };
+    const points = `${sign(change.amount)}${formatNumber(locale, Math.round(Math.abs(change.amount) * 10) / 10)}`;
+    return { direction: change.direction, good: isFavourable(change, higherIsBetter), text: t(`dashboard.week.${change.direction}`, { value: t('dashboard.week.points', { value: points }) }) };
+  };
+
   const noShow = (r?: KpiRow) => (r ? ratio(r.noShow, r.noShowDenominator) : null);
   const occupancy = (r?: KpiRow) => (r ? ratio(r.bookedMinutes, r.availableMinutes) : null);
-  const waitTime = (r?: KpiRow) => (r && r.waitMeanMinutes !== null ? r.waitMeanMinutes : null);
-  const tr = (key: string, values?: Record<string, string>) => t(key, values);
-  const rows: Array<{ id: string; label: string; value: string; change: Change | null; higherIsBetter: boolean; points: boolean }> = [
-    { id: 'appointments', label: t('analytics.k1'), value: formatNumber(locale, a.appointments), change: b ? countChange(a.appointments, b.appointments) : null, higherIsBetter: true, points: false },
-    { id: 'completed', label: t('analytics.k2'), value: formatNumber(locale, a.completed), change: b ? countChange(a.completed, b.completed) : null, higherIsBetter: true, points: false },
-    {
-      id: 'no-show', label: t('analytics.k4'), value: noShow(a) === null ? '—' : formatPercent(locale, noShow(a) ?? 0),
-      change: rateChange(noShow(a), noShow(b)), higherIsBetter: false, points: true,
-    },
-    {
-      id: 'occupancy', label: t('analytics.k6'), value: occupancy(a) === null ? '—' : formatPercent(locale, occupancy(a) ?? 0),
-      change: rateChange(occupancy(a), occupancy(b)), higherIsBetter: true, points: true,
-    },
+  const wait = (r?: KpiRow) => (r && r.waitMeanMinutes !== null ? Math.round(r.waitMeanMinutes) : null);
+  const waitNow = wait(a);
+  const waitBefore = wait(b);
+
+  const appointmentsLine = countLine(formatDelta(a.appointments, b ? b.appointments : null), true);
+  const rows: Array<{ id: string; label: string; value: string; line: ChangeLine | null }> = [
+    { id: 'completed', label: t('analytics.k2'), value: formatNumber(locale, a.completed), line: countLine(formatDelta(a.completed, b ? b.completed : null), true) },
+    { id: 'no-show', label: t('analytics.k4'), value: noShow(a) === null ? '—' : formatPercent(locale, noShow(a) ?? 0), line: rateLine(noShow(a), noShow(b), false) },
+    { id: 'occupancy', label: t('analytics.k6'), value: occupancy(a) === null ? '—' : formatPercent(locale, occupancy(a) ?? 0), line: rateLine(occupancy(a), occupancy(b), true) },
     {
       id: 'wait-time',
-      label: locale === 'ar' ? 'متوسط وقت الانتظار' : 'Attente moyenne',
-      value: waitTime(a) === null ? '—' : `${formatNumber(locale, waitTime(a) ?? 0)} min`,
-      change: b && waitTime(a) !== null && waitTime(b) !== null ? countChange(waitTime(a) ?? 0, waitTime(b) ?? 0) : null,
-      higherIsBetter: false,
-      points: false,
+      label: t('dashboard.week.wait'),
+      value: waitNow === null ? '—' : minutes(waitNow),
+      line: waitNow !== null && waitBefore !== null ? countLine(formatDelta(waitNow, waitBefore), false, minutes) : null,
     },
   ];
+  // The chart carries the appointments row; when the per-day figures are not available, the row comes back.
+  if (days.status !== 'ok') rows.unshift({ id: 'appointments', label: t('analytics.k1'), value: formatNumber(locale, a.appointments), line: appointmentsLine });
+
   return (
     <PanelFrame title={t('dashboard.week.title')} labelledBy="week-title" action={action}>
-      <dl className="grid overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
+      {days.status === 'ok' ? (
+        <WeekChart
+          bars={weekBars(days.data, current.from, current.to, scope.today)}
+          locale={locale}
+          label={t('analytics.k1')}
+          total={formatNumber(locale, a.appointments)}
+          line={appointmentsLine}
+          describe={(date, count) => t('dashboard.week.chartDay', { date, count })}
+        />
+      ) : null}
+      <dl className="grid overflow-hidden rounded-lg border border-line bg-surface">
         {rows.map((r) => (
-          <div key={r.id} className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0 hover:bg-surface-sunken/40 transition-colors">
-            <dt className="text-small text-ink-muted">{r.label}</dt>
-            <dd className="grid justify-items-end gap-0.5">
-              <span className="text-heading font-semibold tabular text-ink">{r.value}</span>
-              <ChangeLabel change={r.change} higherIsBetter={r.higherIsBetter} points={r.points} locale={locale} t={tr} />
-            </dd>
+          // dt and dd are direct children of the row (a list of definitions allows nothing in between): the label
+          // and its change on the start side, the figure on the end side. A row with no change to say is not a row
+          // with a hole in it: the label is centred.
+          <div key={r.id} className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-3 border-b border-line px-4 py-2 transition-colors last:border-b-0 hover:bg-surface-sunken/40">
+            <dt className="col-start-1 text-small text-ink-muted">{r.label}</dt>
+            <dd className="col-start-2 row-span-2 row-start-1 text-end text-heading tabular text-ink">{r.value}</dd>
+            {r.line ? <dd className="col-start-1 row-start-2"><ChangeText line={r.line} /></dd> : null}
           </div>
         ))}
       </dl>
-      <p className="text-caption text-ink-subtle">{t('dashboard.week.note')}</p>
+      {/* Said once for the whole panel, only when the previous period has no data at all. */}
+      {b === undefined ? <p className="text-caption text-ink-muted">{t('dashboard.week.noBase')}</p> : null}
+      <p className="text-caption text-ink-muted">{t('dashboard.week.note')}</p>
     </PanelFrame>
   );
 }

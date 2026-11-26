@@ -38,8 +38,12 @@ export interface Workspace {
   clinic: { id: string; slug: string; displayName: string; city: string; timezone: string; status: ClinicStatus };
   role: ClinicRole;
   isPractitioner: boolean;
+  /** The caller's name from their profile, or null when none is recorded (or it could not be read). */
+  userName: string | null;
   /** Effective permissions now (MFA, clinic status, subscription), from get_my_clinic_access. */
   permissions: ReadonlySet<string>;
+  /** Permissions the role holds that wait for an MFA (aal2) session, e.g. the medical record for a doctor. */
+  mfaLocked: ReadonlySet<string>;
   /** Why writes are refused right now, if they are (BR-P-01 for an expired subscription). */
   readOnlyReason: 'suspended' | 'closed' | 'subscription_expired' | null;
   memberships: Membership[];
@@ -117,9 +121,11 @@ export const loadWorkspace = cache(async (slug: string): Promise<WorkspaceResult
 
   const supabase = await getSupabase();
   if (!supabase) return { status: 'unavailable' };
-  const [clinic, permissions] = await Promise.all([
+  const [clinic, permissions, profile] = await Promise.all([
     supabase.from('clinics').select('id, slug, display_name, city, timezone, status').eq('id', membership.clinicId).maybeSingle(),
     supabase.rpc('get_my_clinic_access', { p_clinic_id: membership.clinicId }),
+    // The caller's own profile row (RLS: own row only), for the name shown beside the account menu.
+    supabase.from('user_profiles').select('full_name').eq('id', result.session.userId).maybeSingle(),
   ]);
   if (clinic.error || permissions.error) {
     const code = toErrorCode(clinic.error ?? permissions.error);
@@ -131,6 +137,8 @@ export const loadWorkspace = cache(async (slug: string): Promise<WorkspaceResult
   const access = z.array(z.object({
     permissions: z.array(z.string()),
     read_only_reason: z.enum(['suspended', 'closed', 'subscription_expired']).nullable(),
+    // Migration 0039; absent on a database that does not have it yet.
+    mfa_locked_permissions: z.array(z.string()).optional(),
   })).safeParse(permissions.data);
   const effective = access.success ? access.data[0] : undefined;
 
@@ -138,6 +146,7 @@ export const loadWorkspace = cache(async (slug: string): Promise<WorkspaceResult
     status: 'ok',
     workspace: {
       session: result.session,
+      userName: typeof profile.data?.full_name === 'string' && profile.data.full_name.trim() ? profile.data.full_name.trim() : null,
       clinic: {
         id: row.data.id,
         slug: row.data.slug,
@@ -149,6 +158,7 @@ export const loadWorkspace = cache(async (slug: string): Promise<WorkspaceResult
       role: membership.role,
       isPractitioner: membership.isPractitioner,
       permissions: new Set(effective?.permissions ?? []),
+      mfaLocked: new Set(effective?.mfa_locked_permissions ?? []),
       readOnlyReason: effective?.read_only_reason ?? null,
       memberships: result.memberships,
     },
@@ -158,4 +168,9 @@ export const loadWorkspace = cache(async (slug: string): Promise<WorkspaceResult
 /** UI convenience only — the database enforces every permission again. */
 export function can(workspace: Workspace, permission: string): boolean {
   return workspace.permissions.has(permission);
+}
+
+/** The role holds this permission, but only an MFA (aal2) session unlocks it (BR-T-06, migration 0039). */
+export function needsMfa(workspace: Workspace, permission: string): boolean {
+  return !workspace.permissions.has(permission) && workspace.mfaLocked.has(permission);
 }

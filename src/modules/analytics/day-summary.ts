@@ -5,7 +5,10 @@ import type { AppointmentStatus } from '@/modules/appointments/domain/status';
  * Pure function: no sampling, no estimation — counts of real records only.
  */
 export interface DaySummary {
+  /** Every appointment of the day, cancelled ones included (K1 counts the same way: all statuses). */
   total: number;
+  /** What the day is made of: everything that is not cancelled (upcoming + in clinic + completed + no-show). */
+  active: number;
   /** Still expected today (pending + confirmed). */
   upcoming: number;
   inClinic: number;
@@ -28,6 +31,7 @@ export function summarizeDay(
   const denominator = completedScheduled + noShow + left;
   return {
     total: rows.length,
+    active: rows.length - count('cancelled'),
     upcoming: count('pending') + count('confirmed'),
     inClinic: count('checked_in') + count('in_progress'),
     completed: count('completed'),

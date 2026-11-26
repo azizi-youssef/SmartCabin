@@ -7,6 +7,7 @@ import type { Locale } from '@/i18n/routing';
 import { can, loadMemberships, loadWorkspace } from '@/modules/tenancy/workspace';
 import { formatLongDate } from '@/shared/lib/format';
 import { AppShell, type NavGroup } from '@/shared/ui/app-shell';
+import { Avatar } from '@/shared/ui/layout';
 import { InlineAlert } from '@/shared/ui/states';
 
 import { Brand } from '../../_components/brand';
@@ -57,6 +58,8 @@ export default async function WorkspaceLayout({ children, params }: { children: 
 
   const roleLabel = t(`roles.${ws.role}`) + (ws.isPractitioner && ws.role !== 'doctor' ? ` · ${t('roles.practitioner')}` : '');
   const identity = ws.session.email ?? ws.session.phone ?? '';
+  // The name from the profile; the e-mail or phone stands in when none is recorded.
+  const displayName = ws.userName ?? identity;
   const banner =
     ws.clinic.status === 'pending_approval' ? (
       <InlineAlert tone="warning" className="rounded-none border-x-0 border-t-0 px-4 sm:px-6">
@@ -80,11 +83,17 @@ export default async function WorkspaceLayout({ children, params }: { children: 
       labels={{ openMenu: t('common.openMenu'), closeMenu: t('common.closeMenu') }}
       banner={banner}
       sidebarFooter={
-        <div className="grid gap-0.5 text-small">
-          <span dir="ltr" className="truncate text-nav-ink-active [unicode-bidi:plaintext]">
-            {identity}
-          </span>
-          <span className="truncate text-caption text-nav-ink">{roleLabel}</span>
+        <div className="flex items-center gap-3">
+          <Avatar name={displayName} className="size-9 text-small" />
+          <div className="grid min-w-0 flex-1 gap-0.5 leading-tight">
+            <span className="truncate text-small font-semibold text-nav-ink-active">{displayName}</span>
+            <span className="truncate text-caption text-nav-ink">{roleLabel}</span>
+            {ws.userName ? (
+              <span dir="ltr" title={identity} className="truncate text-caption text-nav-ink [unicode-bidi:plaintext]">
+                {identity}
+              </span>
+            ) : null}
+          </div>
         </div>
       }
       topbar={
@@ -99,7 +108,7 @@ export default async function WorkspaceLayout({ children, params }: { children: 
               {formatLongDate(locale, new Date(), ws.clinic.timezone)}
             </time>
             <LocaleSwitcher />
-            <AccountMenu identity={identity} roleLabel={roleLabel} />
+            <AccountMenu identity={identity} roleLabel={roleLabel} name={ws.userName} />
           </div>
         </>
       }
