@@ -40,6 +40,7 @@ export default async function PlatformLayout({ children }: { children: ReactNode
             { href: '/platform/users', label: t('nav.platformUsers'), icon: 'team' },
             { href: '/platform/audit', label: t('nav.audit'), icon: 'audit' },
             { href: '/platform/monitoring', label: t('nav.monitoring'), icon: 'monitoring' },
+            { href: '/platform/profile', label: t('nav.profile'), icon: 'preferences' },
           ],
         },
         ...(memberships.memberships.length > 0

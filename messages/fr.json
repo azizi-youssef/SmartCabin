@@ -58,7 +58,8 @@
     "audit": "Journal d'audit",
     "monitoring": "Supervision",
     "support": "Support",
-    "preferences": "Préférences"
+    "preferences": "Préférences",
+    "profile": "Mon profil"
   },
   "roles": {
     "clinic_owner": "Propriétaire",
@@ -2122,5 +2123,30 @@
   "preferences": {
     "title": "Préférences",
     "subtitle": "Thème et langue de l’application, pour vous et sur cet appareil."
+  },
+  "profile": {
+    "title": "Mon profil",
+    "subtitle": "Vos informations de compte administrateur, la sécurité de votre session et l’apparence de l’application.",
+    "identityTitle": "Informations personnelles",
+    "identityHint": "Visibles dans le journal d’audit et dans les demandes de support que vous traitez.",
+    "email": "Adresse e-mail",
+    "emailHint": "Identifiant de connexion : il ne se change pas ici.",
+    "name": "Nom affiché",
+    "nameInvalid": "2 à 120 caractères.",
+    "phone": "Téléphone",
+    "phoneHint": "Facultatif. Format marocain (06 12 34 56 78) ou international (+33…).",
+    "phoneInvalid": "Numéro invalide.",
+    "emailLanguage": "Langue des e-mails",
+    "emailLanguageHint": "Langue des messages que SmartCabin envoie à ce compte.",
+    "languages": {
+      "fr": "Français",
+      "ar": "العربية"
+    },
+    "save": "Enregistrer",
+    "saved": "Profil enregistré",
+    "securityTitle": "Sécurité",
+    "mfaActive": "Vérification en deux étapes obligatoire pour ce compte.",
+    "mfaVerified": "Session vérifiée",
+    "mfaNotVerified": "Session non vérifiée"
   }
 }
