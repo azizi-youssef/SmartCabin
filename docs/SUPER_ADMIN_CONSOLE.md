@@ -182,6 +182,13 @@ portal account or a stranger answers `NOT_FOUND`.
 - **Tests.** `tests/db/platform-user-management.test.ts` (7), `tests/e2e/user-management.spec.ts`
   (block with a refused sign-in, unblock, role, suspend, reactivate, history with reasons, audit trail,
   platform admin not manageable). The test harness gained a minimal `auth.sessions` table.
-- **Not done.** Notifying the person (e-mail) when blocked or suspended; inviting or re-inviting from the
-  platform; blocking a platform admin (revoking one is a database operation by design); a bulk action over
-  several accounts.
+- **E-mail to the person (0046-0047).** Blocked, allowed again, membership suspended, reactivated or
+  removed: one e-mail to the person concerned, through the existing pipeline (fr/ar templates, signed worker,
+  retries), in their language, to their address as it is when the worker runs. It reaches someone who is no
+  longer a member (the removal itself). At most one per event, person and clinic every 5 minutes; skipped as
+  stale if the state changed again before sending (blocked then allowed...). **The reason the platform wrote
+  is never in the e-mail**: it says what happened and whom to ask (the clinic's owner or SmartCabin support).
+  A role change sends nothing. A block, which concerns no one clinic, is carried by the person's oldest active
+  membership. Tests: `tests/db/user-notices.test.ts` (6).
+- **Not done.** Inviting or re-inviting from the platform; blocking a platform admin (revoking one is a
+  database operation by design); a bulk action over several accounts; an e-mail for a role change.

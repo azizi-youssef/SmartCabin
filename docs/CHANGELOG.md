@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Nothing has been releas
 
 ## [Unreleased]
 
+### Added — E-mail to a person when the platform changes their access (2026-11-26)
+
+Migrations 0046 (event values) and 0047: blocking or allowing sign-in, suspending, reactivating or removing a membership now sends one e-mail to the person concerned, through the existing pipeline and signed worker (fr/ar), also when they are no longer a member. At most one per event every 5 minutes, skipped as stale if the state changed meanwhile, never with the platform's written reason; a role change sends nothing. `jobs_claim_notifications` is replaced again (0044 body, two changes). 6 database tests. [SUPER_ADMIN_CONSOLE.md](SUPER_ADMIN_CONSOLE.md) §7.
+
 ### Added — User management by the platform (2026-11-26)
 
 Migration 0045: one page per staff account (`/platform/users/<id>`) with its memberships and the history of what the platform did, and the actions: block or allow sign-in everywhere (open sessions end), suspend, reactivate or remove a membership, change a role. A reason is required and kept; the last owner of a clinic is protected; every action is audited (`user_accounts.*` plus the membership's own row). The directory shows and filters blocked accounts. 7 database tests and an end-to-end spec against the real auth service. [SUPER_ADMIN_CONSOLE.md](SUPER_ADMIN_CONSOLE.md) §7.
