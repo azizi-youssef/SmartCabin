@@ -9,8 +9,10 @@ import { Button } from './button';
 import { InlineAlert } from './states';
 
 interface ConfirmDialogProps {
-  /** Element that opens the dialog (rendered asChild). */
-  trigger: ReactNode;
+  /** Element that opens the dialog (rendered asChild). Omit it to open the dialog from elsewhere with `open`. */
+  trigger?: ReactNode;
+  /** Controlled open state (e.g. opened from a menu item); leave undefined to let the trigger manage it. */
+  open?: boolean;
   title: ReactNode;
   description: ReactNode;
   confirmLabel: string;
@@ -35,6 +37,7 @@ interface ConfirmDialogProps {
  */
 export function ConfirmDialog({
   trigger,
+  open: controlledOpen,
   title,
   description,
   confirmLabel,
@@ -45,13 +48,14 @@ export function ConfirmDialog({
   onConfirm,
   onOpenChange,
 }: ConfirmDialogProps) {
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = controlledOpen ?? innerOpen;
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   function change(next: boolean) {
     if (pending) return;
-    setOpen(next);
+    setInnerOpen(next);
     if (!next) setError(null);
     onOpenChange?.(next);
   }
@@ -64,14 +68,14 @@ export function ConfirmDialog({
         setError(failure);
         return;
       }
-      setOpen(false);
+      setInnerOpen(false);
       onOpenChange?.(false);
     });
   }
 
   return (
     <AlertPrimitive.Root open={open} onOpenChange={change}>
-      <AlertPrimitive.Trigger asChild>{trigger}</AlertPrimitive.Trigger>
+      {trigger ? <AlertPrimitive.Trigger asChild>{trigger}</AlertPrimitive.Trigger> : null}
       <AlertPrimitive.Portal>
         <AlertPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay" />
         <AlertPrimitive.Content

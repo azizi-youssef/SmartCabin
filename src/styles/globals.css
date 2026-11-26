@@ -63,7 +63,7 @@
   /* Navigation rail */
   --sc-nav: var(--sc-navy-900);
   --sc-nav-hover: var(--sc-navy-800);
-  --sc-nav-active: var(--sc-navy-800);
+  --sc-nav-active: var(--sc-navy-700);
   --sc-nav-ink: #c6d1db;
   --sc-nav-ink-active: var(--sc-neutral-0);
   --sc-nav-line: #1f3a50;
@@ -95,6 +95,10 @@
   --sc-shadow-dialog: 0 24px 64px -24px rgb(11 27 43 / 0.35), 0 4px 12px -4px rgb(11 27 43 / 0.1);
 
   /* Typography scale tokens available as CSS custom properties */
+  --text-metric: 1.75rem;
+  --text-metric--line-height: 2.25rem;
+  --text-hero: 2rem;
+  --text-hero--line-height: 2.75rem;
   --text-display: 1.5rem;
   --text-display--line-height: 2rem;
   --text-title: 1.25rem;
@@ -121,6 +125,14 @@
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   /* Type scale: size / line-height / weight. Dense but readable operational UI. */
+  /* Key figures of the dashboard day row (28 px: IBM Plex is loaded up to weight 600, the boldest used). */
+  --text-metric: 1.75rem;
+  --text-metric--line-height: 2.25rem;
+  --text-metric--font-weight: 600;
+  /* One step above `display`, for the hero of the public pages only (the doctor directory). */
+  --text-hero: 2rem;
+  --text-hero--line-height: 2.75rem;
+  --text-hero--font-weight: 600;
   --text-display: 1.5rem;
   --text-display--line-height: 2rem;
   --text-display--font-weight: 600;

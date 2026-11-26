@@ -13,11 +13,13 @@ export interface Column<T> {
   /** e.g. "w-24"; leave one column flexible. */
   className?: string;
   /** Hide on narrow screens (secondary information only). */
-  hideBelow?: 'sm' | 'md' | 'lg';
+  hideBelow?: 'sm' | 'md' | 'lg' | 'xl';
+  /** Current sort of a sortable column (its header then holds the sort link or button). */
+  sort?: 'ascending' | 'descending' | 'none';
 }
 
 const alignClass = { start: 'text-start', end: 'text-end', center: 'text-center' } as const;
-const hideClass = { sm: 'hidden sm:table-cell', md: 'hidden md:table-cell', lg: 'hidden lg:table-cell' } as const;
+const hideClass = { sm: 'hidden sm:table-cell', md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell' } as const;
 
 interface DataTableProps<T> {
   columns: Column<T>[];
@@ -64,6 +66,7 @@ export function DataTable<T>({
                   <th
                     key={col.id}
                     scope="col"
+                    aria-sort={col.sort}
                     className={cn(
                       'h-9 whitespace-nowrap px-3 text-caption font-medium text-ink-muted',
                       alignClass[col.align ?? 'start'],
@@ -130,10 +133,24 @@ export function TableFrame({
 }
 
 /** Loading placeholder with the same geometry as the table it replaces (no layout shift). */
-export function TableSkeleton({ columns = 5, rows = 6, label }: { columns?: number; rows?: number; label: string }) {
+export function TableSkeleton({
+  columns = 5,
+  rows = 6,
+  label,
+  toolbar,
+}: {
+  columns?: number;
+  rows?: number;
+  /** Accessible name of the loading region. Leave it out inside a page placeholder that has its own. */
+  label?: string;
+  /** Widths of the toolbar controls (e.g. a search field, a filter), when the table has a toolbar. */
+  toolbar?: string[];
+}) {
   return (
-    <TableFrame>
-      <div role="status" aria-label={label} className="divide-y divide-line">
+    <TableFrame
+      toolbar={toolbar?.length ? toolbar.map((width, i) => <Skeleton key={i} className={cn('h-9 rounded-md', width)} />) : undefined}
+    >
+      <div role={label ? 'status' : undefined} aria-label={label} className="divide-y divide-line">
         <div className="flex h-9 items-center gap-6 bg-surface-muted px-3">
           {Array.from({ length: columns }, (_, i) => (
             <Skeleton key={i} className="h-2.5 w-16" />

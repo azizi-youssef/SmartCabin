@@ -1,27 +1,43 @@
 import type { ReactNode } from 'react';
 
-import Link from 'next/link';
+// Locale-aware link: a bare next/link to "/w/…" would go through the locale redirect on every click.
+import { Link } from '@/i18n/navigation';
 import { cn } from '@/shared/lib/cn';
+
+import { denseSpan } from './metric-grid';
 
 /** Page title row: title + context on the start side, page actions on the end side. */
 export function PageHeader({
   title,
   description,
   meta,
+  metaClassName,
+  badge,
   actions,
   className,
 }: {
   title: ReactNode;
   description?: ReactNode;
   meta?: ReactNode;
+  /** Extra classes of the meta line (e.g. to show it only on small screens). */
+  metaClassName?: string;
+  /** A discreet label next to the title, outside the heading (e.g. the scope of the page). */
+  badge?: ReactNode;
   actions?: ReactNode;
   className?: string;
 }) {
   return (
     <header className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-3', className)}>
       <div className="grid min-w-0 gap-1">
-        {meta ? <div className="text-small text-ink-muted">{meta}</div> : null}
-        <h1 className="text-title text-ink">{title}</h1>
+        {meta ? <div className={cn('text-small text-ink-muted', metaClassName)}>{meta}</div> : null}
+        {badge ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-title text-ink">{title}</h1>
+            {badge}
+          </div>
+        ) : (
+          <h1 className="text-title text-ink">{title}</h1>
+        )}
         {description ? <p className="max-w-prose text-body text-ink-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -77,6 +93,8 @@ export interface Metric {
   /** A small figure under the value (e.g. a progress meter); it must repeat nothing the value says. */
   extra?: ReactNode;
   tone?: 'default' | 'success' | 'warning' | 'danger';
+  /** Nothing to show in this figure (a zero): it recedes, so the figures that matter stand out. Dense strips only. */
+  quiet?: boolean;
   /** Optional destination link to navigate to the filtered module view */
   href?: string;
 }
@@ -90,41 +108,57 @@ const metricTone = {
 
 /**
  * Key figures as one segmented strip (not a grid of cards). Values come from the database;
- * a metric with no data shows "—", never an invented number.
+ * a metric with no data shows "—", never an invented number. `dense` is the dashboard's strip: a
+ * smaller frame (8px, no shadow, like the other surfaces of the page) and a figure that recedes at zero.
  */
-export function MetricStrip({ metrics, label }: { metrics: Metric[]; label: string }) {
+export function MetricStrip({ metrics, label, dense = false }: { metrics: Metric[]; label: string; dense?: boolean }) {
   return (
     <dl
       aria-label={label}
-      className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-surface shadow-xs sm:grid-cols-3 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none"
+      className={cn(
+        'grid grid-cols-2 overflow-hidden border border-line bg-surface xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none',
+        dense ? 'rounded-lg sm:grid-cols-6' : 'rounded-xl shadow-xs sm:grid-cols-3',
+      )}
     >
-      {metrics.map((m) => {
-        const content = (
+      {metrics.map((m, index) => {
+        const figure = (
           <>
-            <dt className="text-small text-ink-muted">{m.label}</dt>
-            <dd className={cn('tabular text-display font-semibold', metricTone[m.tone ?? 'default'])}>{m.value}</dd>
+            <dd className={cn('tabular', dense ? 'text-metric' : 'text-display font-semibold', dense && m.quiet && (m.tone ?? 'default') === 'default' ? 'font-medium text-ink-subtle' : metricTone[m.tone ?? 'default'])}>{m.value}</dd>
             {m.extra ? <dd>{m.extra}</dd> : null}
-            {m.hint ? <dd className="text-caption text-ink-subtle">{m.hint}</dd> : null}
+            {dense ? (
+              // The line under the figure is always there, so every card has the same height.
+              <dd className="min-h-4 text-caption text-ink-muted">{m.hint}</dd>
+            ) : m.hint ? (
+              <dd className="text-caption text-ink-subtle">{m.hint}</dd>
+            ) : null}
           </>
         );
+        // Each cell draws its bottom and end borders; the 1px overhang is clipped at the frame,
+        // so wrapped rows never produce double lines.
+        const cell = cn('relative -mb-px -me-px grid content-start gap-1 border-b border-e border-line px-4', dense ? ['py-3', denseSpan(index, metrics.length)] : 'py-3.5');
 
         if (m.href) {
+          // A list of definitions holds only dt/dd groups (no link around them): the link sits in the term and
+          // is stretched over the whole cell, with its focus ring drawn on that stretched area.
           return (
-            <Link
-              key={m.id}
-              href={m.href}
-              className="-mb-px -me-px grid content-start gap-1 border-b border-e border-line px-4 py-3.5 transition-colors hover:bg-surface-sunken/60 focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              {content}
-            </Link>
+            <div key={m.id} className={cn(cell, 'transition-colors hover:bg-surface-sunken/60')}>
+              <dt className="text-small text-ink-muted">
+                <Link
+                  href={m.href}
+                  className="rounded-sm outline-none after:absolute after:inset-0 focus-visible:after:z-10 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
+                >
+                  {m.label}
+                </Link>
+              </dt>
+              {figure}
+            </div>
           );
         }
 
         return (
-          // Each cell draws its bottom and end borders; the 1px overhang is clipped at the frame,
-          // so wrapped rows never produce double lines.
-          <div key={m.id} className="-mb-px -me-px grid content-start gap-1 border-b border-e border-line px-4 py-3.5">
-            {content}
+          <div key={m.id} className={cell}>
+            <dt className="text-small text-ink-muted">{m.label}</dt>
+            {figure}
           </div>
         );
       })}

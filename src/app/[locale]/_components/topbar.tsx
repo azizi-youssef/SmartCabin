@@ -28,8 +28,9 @@ export function LocaleSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={t('language')}>
+        <Button variant="ghost" size="sm">
           <Languages aria-hidden />
+          <span className="sr-only">{t('language')}</span>
           <span className="hidden sm:inline">{LOCALE_NAMES[locale]}</span>
         </Button>
       </DropdownMenuTrigger>
@@ -83,21 +84,34 @@ export function ClinicSwitcher({ current, clinics, statusLabel }: { current: Cli
   );
 }
 
-/** Account menu: identity and sign-out (a Server Action). */
-export function AccountMenu({ identity, roleLabel }: { identity: string; roleLabel?: string }) {
+/**
+ * Account menu: identity and sign-out (a Server Action). From `md` the trigger shows the person's name and
+ * role beside the icon; below, only the icon, whose accessible name still carries both.
+ */
+export function AccountMenu({ identity, roleLabel, name }: { identity: string; roleLabel?: string; name?: string | null }) {
   const t = useTranslations();
   const locale = useLocale();
   const [pending, startTransition] = useTransition();
+  // The accessible name is built from text, so it always contains what is on screen (an aria-label that
+  // differed from the visible name would fail WCAG 2.5.3): "Menu du compte", then the name and role
+  // (visible from md, read out below it).
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={t('shell.accountMenu')}>
-          <UserRound aria-hidden />
+        <Button variant="ghost" size="md" className="max-w-64 gap-2 px-2">
+          <UserRound aria-hidden className="size-5" />
+          <span className="sr-only">{t('shell.accountMenu')}</span>
+          {roleLabel ? <span className="sr-only md:hidden">{name ?? identity}, {roleLabel}</span> : null}
+          <span className="hidden min-w-0 text-start leading-tight md:grid">
+            <span className="truncate text-small font-medium text-ink">{name ?? identity}</span>
+            {roleLabel ? <span className="truncate text-caption text-ink-muted">{roleLabel}</span> : null}
+          </span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-56">
         <DropdownMenuLabel className="grid gap-0.5">
           <span>{t('shell.signedInAs')}</span>
+          {name ? <span className="truncate text-small font-semibold text-ink">{name}</span> : null}
           <span dir="ltr" className="truncate text-small font-medium text-ink [unicode-bidi:plaintext]">
             {identity}
           </span>

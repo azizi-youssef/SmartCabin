@@ -20,11 +20,14 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { useLinkStatus } from 'next/link';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useState, type ReactNode } from 'react';
 
 import { Link, usePathname } from '@/i18n/navigation';
 import { cn } from '@/shared/lib/cn';
+
+import { Spinner } from './spinner';
 
 const ICONS = {
   dashboard: LayoutDashboard,
@@ -75,6 +78,17 @@ interface AppShellProps {
 }
 
 /**
+ * Shown on the end side of a rail link while its page is on the way (the router has not committed
+ * the navigation yet). The short delay keeps prefetched, instant navigations from flashing it.
+ */
+function NavPending() {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <Spinner className="ms-auto size-3.5 shrink-0 text-nav-ink-active transition-opacity delay-150 duration-200 starting:opacity-0" />
+  ) : null;
+}
+
+/**
  * Application frame: navy navigation rail (inline-start), white top bar, canvas content area.
  * Desktop ≥ 1024px: fixed rail. Below: the rail becomes a drawer opened from the top bar.
  * Direction-aware: the rail sits on the right in Arabic.
@@ -107,13 +121,15 @@ export function AppShell({ brand, groups, navLabel, topbar, sidebarFooter, banne
                       href={item.href}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'focus-ring relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-nav-ink transition-colors hover:bg-nav-hover hover:text-nav-ink-active',
-                        active && 'bg-nav-active font-medium text-nav-ink-active',
+                        'focus-ring relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-body text-nav-ink transition-colors',
+                        // Hover: a light wash only. Active: the stronger fill, bolder text and the accent bar.
+                        active ? 'bg-nav-active font-semibold text-nav-ink-active' : 'hover:bg-nav-hover hover:text-nav-ink-active',
                       )}
                     >
-                      {active ? <span aria-hidden className="absolute inset-y-1.5 start-0 w-0.5 rounded-full bg-focus" /> : null}
+                      {active ? <span aria-hidden className="absolute inset-y-1.5 start-0 w-1 rounded-full bg-accent-line" /> : null}
                       <Icon aria-hidden className="size-4 shrink-0" />
                       <span className="truncate">{item.label}</span>
+                      <NavPending />
                     </Link>
                   </li>
                 );
@@ -122,7 +138,10 @@ export function AppShell({ brand, groups, navLabel, topbar, sidebarFooter, banne
           </div>
         ))}
       </nav>
-      {sidebarFooter ? <div className="shrink-0 border-t border-nav-line px-4 py-3">{sidebarFooter}</div> : null}
+      {sidebarFooter ? (
+        // In development, Next.js floats its indicator over the bottom-start corner: keep the user block above it.
+        <div className={cn('shrink-0 border-t border-nav-line px-4 pt-3', process.env.NODE_ENV === 'development' ? 'pb-16' : 'pb-4')}>{sidebarFooter}</div>
+      ) : null}
     </div>
   );
 

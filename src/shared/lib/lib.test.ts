@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { cn } from './cn';
 import { toErrorCode } from './errors';
 import { formatMoney, formatTime } from './format';
 import { formatPhone, normalizePhone } from './phone';
@@ -104,5 +105,17 @@ describe('error mapping', () => {
   it('recognizes an unreachable backend', () => {
     expect(toErrorCode({ message: 'TypeError: fetch failed' })).toBe('UNAVAILABLE');
     expect(toErrorCode({ name: 'AuthRetryableFetchError', message: 'x' })).toBe('UNAVAILABLE');
+  });
+});
+
+describe('class names (cn)', () => {
+  it('keeps every step of the type scale next to a text color, and still lets the last color win', () => {
+    // tailwind-merge must know each size, or it reads `text-metric` as a color and drops it before `text-ink`.
+    for (const size of ['hero', 'metric', 'display', 'title', 'heading', 'body', 'small', 'caption']) {
+      const merged = cn(`text-${size}`, 'text-ink').split(' ');
+      expect(merged, size).toEqual(expect.arrayContaining([`text-${size}`, 'text-ink']));
+    }
+    expect(cn('text-ink', 'text-ink-muted')).toBe('text-ink-muted');
+    expect(cn('text-body', 'text-small')).toBe('text-small');
   });
 });
