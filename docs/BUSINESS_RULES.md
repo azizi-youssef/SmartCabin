@@ -21,7 +21,7 @@ Rule ids (`BR-x-nn`) are stable: tests and code comments refer to them. **Enforc
 | BR-T-03 | Access requires an **active** membership in an **active** or `pending_approval` clinic. A suspended clinic is read-only, a closed clinic allows export only | DB (RLS helpers) |
 | BR-T-04 | An active clinic always has at least one active `clinic_owner` | DB (deferred constraint trigger) |
 | BR-T-05 | Members cannot change their own role or status. Admins cannot grant `clinic_owner` or `clinic_admin` | DB (command) |
-| BR-T-06 | Owners, admins, accountants and platform admins must use an `aal2` (MFA) session | DB (RLS/command) + App |
+| BR-T-06 | Owners, admins, accountants and platform admins must use an `aal2` (MFA) session. Any member needs one for a permission marked 🔐 (`permissions.requires_mfa`, migration 0039), such as the medical record for a doctor | DB (RLS/command) + App |
 | BR-T-07 | Online booking can only be enabled while the clinic is `active` and has at least one active doctor with an online-bookable service | DB (trigger) |
 | BR-T-08 | Plan limits (`max_doctors`, `max_staff`, `monthly_sms_quota`) are checked inside the commands that would exceed them | DB (command) |
 
@@ -316,6 +316,9 @@ stateDiagram-v2
 | BR-P-01 | Expired subscription: the clinic becomes read-only (no new bookings, data still accessible and exportable). It is not suspended automatically: the platform decides |
 | BR-P-02 | A clinic in `pending_approval` can configure services, doctors and schedules but cannot take online bookings or send patient messages |
 | BR-P-03 | Closing a clinic starts the export-then-retention procedure. Purge happens only after the retention period (TBD, counsel) |
+| BR-P-05 | Rejecting a clinic (pending → closed) or closing it needs a reason (3 to 300 characters), like a suspension. The reason is kept with the clinic and shown to the platform and, in the app, to the owner; it is not put in e-mails |
+| BR-P-06 | Every active owner gets an e-mail when the platform approves, rejects, suspends, reactivates or closes the clinic, and once 7 days before the trial ends, in the owner's language. A message is skipped if the status or the trial changed before sending, or if the person is no longer an active owner. These account messages follow no patient consent rule (they are not sent to patients) |
+| BR-P-07 | The platform may correct a clinic's organization details (name, legal name, ICE, city, address, phone, e-mail) with the same format rules as the clinic's settings, never its slug, time zone or status, and not once it is closed. Each correction is audited as the platform. A plan is retired or reactivated, never deleted; a retired plan keeps its subscriptions and can no longer be chosen. The trial plan of new clinics stays active |
 | BR-P-04 | Public doctor directory (`/medecins`): a clinic appears only after its owner or administrator agrees (`clinic_settings.listed_in_directory`, off by default). Only active doctors open to online booking, with at least one online service, are listed, and only while the clinic takes online bookings (active, online booking on, subscription not expired). The directory shows the clinic's public profile data, the lowest online price and the next free online slot in the next 14 days, computed by a background job every 2 minutes (never on a visitor's request); a check older than 30 minutes is shown as unknown, never as available. An active account never counts as availability. Each listed doctor has a public profile (`/medecins/<id>`) with the same public data, the online services and prices, the hours of the schedule that applies today and the free online slots of the next 14 days computed live; a doctor the directory may not list has no profile. Nothing about patients |
 
 ---
@@ -343,7 +346,7 @@ Doctors see their own K1–K6 and K8. Owners and admins see everything. Accounta
 
 | ID | Rule |
 | --- | --- |
-| BR-D-01 | Only administrative patient data is collected in the MVP: no diagnoses, notes, prescriptions or documents. `patient_reason` is optional, at most 200 characters and visible to staff only (not accountants) |
+| BR-D-01 | Administrative patient data is collected for every role that works with patients. **Clinical data** (medical history: blood group, allergies, chronic conditions, surgical and family history, current medication; consultation notes: complaint, examination, diagnosis, prescription, recommendations) is recorded since migration 0035 and is visible only to clinic owners and treating doctors (doctor role: their own patients only), both with MFA (BR-T-06); never to receptionists, accountants, administrators or the platform. Consultation notes are append-only; opening a medical file is audited. `patient_reason` stays optional, at most 200 characters, visible to staff only (not accountants) |
 | BR-D-02 | Patient portal accounts see only the records explicitly linked to them (`patient_accounts`). Phone-number matching never links records automatically |
 | BR-D-03 | Opening a patient's detail view writes `patient.viewed` to `audit_logs` |
 | BR-D-04 | Domain events, realtime payloads, logs and error reports carry identifiers only |

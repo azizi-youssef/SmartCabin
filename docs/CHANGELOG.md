@@ -4,6 +4,158 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Nothing has been releas
 
 ## [Unreleased]
 
+### Changed — Clinic dashboard, second pass: critique of the doctor's view and its fixes (2026-11-25)
+
+A design critique of the page delivered just before (hierarchy, empty states, redundancy, one action meaning two things), then the fixes. No migration, no RLS or permission change; one new read (below).
+
+- **Weight of nothing.** On a quiet day the strip was five giant zeros, the loudest thing on the page and the least informative. A zero now recedes (`Metric.quiet`: `ink-subtle`, weight 500; a toned figure is never muted). "À traiter" with nothing to do is one quiet line, not a green box. The first card no longer says "+ N annulé(s)" under its figure: "Annulés" is the card next to it (`dashboard.cancelledNote` removed, fr and ar).
+- **One surface language.** The dense strip and the dashboard panels were 12 px with shadows, the rest of the design system 8 px with borders. They now match (`rounded-lg`, no shadow); the regular `MetricStrip` of the other pages is untouched, and so is the Statistiques page.
+- **Phone and tablet.** Five cards no longer leave a cell next to an empty one: 2 + 2 + 1 (the last spans the row) on a phone, 3 + 2 on a tablet (`denseSpan`, shared with the loading placeholder, which has a `dense` variant).
+- **"Prochains rendez-vous" says something on an empty day.** With nothing left today it shows the next five pending or confirmed appointments of the following days, each with its day, instead of "Plus aucun rendez-vous". New read `loadUpcomingAppointments` (`appointments/queries.ts`): the same table, the same columns and the same RLS as the day's list (a doctor gets their own), `status in (pending, confirmed)`, from the first instant of tomorrow in the clinic's time zone, soonest first, limit 5; checked by the schema contract test. The "Suivant" mark stays for today's next patient only, and a doctor no longer sees their own name in a "Médecin" column on every row.
+- **"7 derniers jours" shows its week.** A bar per day (appointments, today in the accent colour, an empty day an empty slot) above the figures, from `kpi_operational` grouped by day (`weekBars`, `dashboard/week-chart.ts`; the bars add up to the total). The week's appointments and their change became the chart's header, so the first row is no longer repeated; the rows have label and change on one side and the figure on the other, all one height, instead of a reserved blank line that looked like missing data. Each day has a sentence for screen readers (`week.chartDay`, with the Arabic plural categories).
+- **One action, one meaning.** "Ouvrir ma journée" in the header only led to the console, while "Ouvrir la journée de consultation" lower down actually opened the day. Now the header button of a doctor runs the console's command (`openDay`, or `resumeDay` when paused) and leads there (`DayActionButton`, `dayAction`); when the day is running or closed it is the link "Ma journée". The queue card of a doctor-role member no longer repeats the button or sends them to "l'accueil".
+- **Measured** (Lighthouse 13.6.0, signed in as Dr Karim, production build, desktop): Accessibility **100** and Best practices **100** in French and in Arabic; Performance **70** (TBT 560 ms, LCP 1.1 s, CLS 0, root document 1.2 s on this machine with Docker running): not tuned, not caused by this change, and not the dashboard's alone. The first audit of this pass found 93: the new week rows nested `dt`/`dd` inside a `div` inside the `dl`; flattened.
+- **Tests:** unit (`weekBars`: missing days, scale, total, empty window, rows out of the window; `dayAction`; `denseSpan`; `MetricStrip` quiet and frame; chart wording in both languages; `loadUpcomingAppointments` with a recorded query chain), 226 → 250 tests; end-to-end `dashboard.spec.ts` 19 → 25 (a zero recedes, one surface language, one quiet line, the chart, the day opened from one place, the days that follow, the last row of cards filling the strip at every size). The "days that follow" test creates two appointments for Dr Karim 40 days ahead through `tests/e2e/helpers/db.ts` and cancels them in `finally` (appointment history is append-only, so the rows stay, cancelled). The test for the empty-day column balance now allows about one panel (200 px): the demo day is empty, the shortest the start column gets.
+- **Not changed, on purpose:** five cards (the brief); K1 on the Statistiques page, which still counts cancelled appointments while the day card does not (decided 2026-11-25: keep as is, so "7 derniers jours" and Statistiques agree with each other; the day card says what is still part of the day, and "Annulés" is its own card); the performance score.
+- **Screenshots:** `docs/screenshots/dashboard-improved-*` (doctor and receptionist, 1920 and 1280 px) beside the earlier `dashboard-before-*` and `dashboard-after-*`.
+
+### Changed — Clinic dashboard, doctor's view: consistent figures, role actions, one reading of each fact (2026-11-25)
+
+From the review of the dashboard as a doctor. The Statistiques page is untouched; the dashboard keeps its definitions (K1…K8 from `kpi_operational`) and shares their code.
+
+- **P1 — figures:**
+  - "Rendez-vous du jour" counts what is still part of the day: everything not cancelled (`summarizeDay().active`), with "+ N annulé(s)" under it. K1 (and so "7 derniers jours") still counts every status, as the Statistiques page does: the two differ by design on days with cancellations.
+  - **`formatDelta(current, previous)`** (`dashboard/trend.ts`, the only place that decides): previous under 10 gives the difference ("+1 par rapport aux 7 jours précédents", not "+100 %"), from 10 a percentage, equal values "inchangé (0)", no data for the previous period nothing (`describeDelta` words it, from the dictionaries). "Pas de période précédente comparable" is said once per panel, only when that period has no data. `countChange` is gone (replaced).
+  - The "Taux d'absence" card left the day row (five cards); it stays in "7 derniers jours".
+- **P2 — role actions:** for a doctor the primary action is "Ouvrir ma journée" (or "Reprendre ma journée", "Ma journée" once closed), a link to the console; "Prendre un rendez-vous" and "Dossiers patients" are secondary. Receptionists and owners are unchanged. The empty "Prochains rendez-vous" no longer repeats the booking button. The empty "Files d'attente" offers "Ouvrir la journée de consultation": the console's own `openDay` command for a practitioner, a link to reception for anyone else. The queue is now loaded once by the page (it also decides the doctor's button) and passed to the panel.
+- **P3 — said once:** the date stays in the top bar (the page shows it only below `md`); the clinic badge under the title is gone; the "Vos rendez-vous uniquement" banner became a discreet "Périmètre : mes rendez-vous" beside the title, with a tooltip (new `Tooltip` component, Radix) and the sentence for screen readers.
+- **P4 — layout:** `MetricStrip dense` (figure 28 px / 600 with the new `text-metric` token, label 13 px, one reserved line so all cards share a height, about 100 px instead of 120); "À traiter" moved to the top of the start column, so the two columns end within a few dozen pixels of each other at 1280, 1440 and 1920 px (a week panel only; without it the day takes the full width). 5 cards on a line from `xl`, 3 from `sm`, 2 below; one column below `xl`.
+- **P5 — accessibility and finish:**
+  - Secondary text uses `text-ink-muted` (6.6:1) instead of `text-ink-subtle` (4.3:1 on the page background).
+  - Rail: the active item is `navy-700` (it was the same `navy-800` as hover), bolder, with a 4 px accent bar and `aria-current="page"`; hover is a light wash only.
+  - User block: initials, name, role, e-mail truncated with an ellipsis, and room under it for the Next.js development indicator (development builds only).
+  - Top bar: the account button shows the name and role from `md`; its accessible name is made of text ("Menu du compte" + name and role), and the language button likewise ("Langue" + the language shown).
+  - The name comes from the caller's own `user_profiles` row, read with the workspace (RLS: own row only; no migration).
+- **Found by the audit and fixed:** `tailwind-merge` did not know the new type sizes and dropped `text-metric`/`text-hero` before a text color (`cn.ts`, with a test); the linked cards were `<a>` inside a `<dl>`, invalid since before this work (stretched link in the term now); the language button had an `aria-label` unlike its visible text; the Arabic words "Traiter" and "Attente moyenne" were hard-coded in the panels (now in the dictionaries, with `week.minutes`).
+- **Measured:** Lighthouse 13.6.0, Accessibility, signed in as Dr Karim on the production build: **93 before the last fixes, 100 after (desktop and mobile)**. Screenshots in `docs/screenshots/` (`dashboard-before-*`, `dashboard-after-*`, 1920 and 1280 px).
+- **Tests:** unit (`formatDelta` including 0→0, 1→2, 10→15 and null→5, `describeDelta` with the real dictionaries in French and Arabic, `summarizeDay().active`, `cn`, `MetricStrip dense`, `PageHeader` badge); end-to-end `dashboard.spec.ts` (19: main action, said once, five cards at 28 px and one height, week panel wording, layouts from 1920 to 390 px, rail and top bar, icon names, keyboard focus on every control, receptionist unchanged) and two opt-in tools (`dashboard-shots`, `lighthouse-session`).
+- **Messages:** new `dashboard.actions.openDay/resumeDay`, `scopeBadge`, `cancelledNote`, `queue.emptyAction`, `attention.handle`, `week.unchanged/wait/minutes`; `noBase` reworded; `noShowRate*` removed (fr and ar).
+
+### Changed — Doctor directory redesign: width, hero, search panel, cards (2026-11-24)
+
+UI/UX refactoring of `/fr/medecins` and `/ar/medecins`. No query, parameter, route, permission or rule changed.
+
+- **Cause of the narrow page:** `max-w-5xl` (1024 px) was written by hand on the header, the hero, the content and the placeholder. Nothing above them constrained the width (root layouts, providers and the global stylesheet have no limit). Measured at 1440 and 1280 px: 1024 px for every part (416 px unused at 1440).
+- **One container:** `PublicContainer` (`_components/public-container.tsx`, `max-w-7xl` = 1280 px; gutter 16, 24 and 32 px) shared by the header, the hero, the content, the placeholder, and the doctor profile page, which uses the same header, so their edges line up. At 1440 px: 1280 px wide, cards 389 px instead of 320 px.
+- **Header:** the patient's way in as a text link ("Espace patient" to a visitor, "Mes rendez-vous" once signed in with a phone), 56 px high, 64 px from `lg`.
+- **Hero:** eyebrow, title (`text-display`, new `text-hero` token from `lg`), one sentence, and a figure block (listed doctors, clinics, cities, from the facets). A light gradient of design tokens.
+- **Search panel:** one bordered surface with a 44 px search field and button, then the five filters in one row from `lg`. Below `md` the filters are behind a "Filtres" button (`aria-expanded`, number of filters set).
+- **Active filters as tags** (`activeFilterTags`, domain.ts): each is a link that removes only that filter, with "Effacer la recherche et les filtres". Visible when the panel is folded.
+- **Cards:** 8 px radius and a border at rest (no shadow, no pills: the guideline), a light shadow on hover, name and specialty, availability, clinic and place, lowest price, two 40 px actions. No rating or review (the data holds none).
+- **Grid:** 1, 2 then 3 columns. With the default sort the doctors are grouped by specialty, so a specialty with one doctor shows one card; sort by name for one grid.
+- **States:** the page placeholder follows the new geometry (`ResultsSkeleton` shared); while a search runs, only the results area shows a placeholder (`Suspense` keyed by the search: the old guidelines said so, but the old page kept the previous results on screen); the error state has a retry link.
+- **Fixed on the way:** two `<h1>` on the page (one hidden duplicate); specialty links were pills; the scrollable specialty row widened the page by 42 px on a phone (found while testing; `grid-cols-1`).
+- **Messages:** `directory.filtersToggle`, `activeFilters`, `removeFilter`, `tag`, `hero.*`, `filters.query`, `filters.specialty` (fr and ar, Arabic plurals complete).
+- **Docs:** UI_UX_GUIDELINES §2.3 (`text-hero`), §3 (public pages), §5.7.
+- **Tests:** unit (filter tags); end-to-end `tests/e2e/directory.spec.ts` (5 sizes × French and Arabic: container width, columns, no horizontal scroll; panel toggle by keyboard; tags; search with no match; cards and links; profile aligned with the header) and `directory-loading.spec.ts` (the page placeholder has the real page's width, columns and layout).
+- **Known limits:** below `md` the "Filtres" button needs JavaScript (the text search and the specialty links work without it). The hero title is 32 px, one step above the scale of the workspace, for the public pages only.
+
+### Fixed — Sign-in fields had no accessible name (2026-11-24)
+
+- **Found by the end-to-end suite:** on the sign-in page, `Field` put the `id`, `aria-describedby`, `aria-invalid` and `aria-required` on its direct child, which was the `<div>` holding the icon, not the `<input>`. The label ("Adresse e-mail", "Mot de passe") and the error pointed at a div, so a screen reader announced two unnamed edit fields (WCAG 1.3.1, 4.1.2).
+- **Fix:** a local `IconInput` (`src/modules/identity/ui/auth-forms.tsx`) is the direct child of `Field` and forwards everything to the input; the look is unchanged.
+- **Rule (UI_UX_GUIDELINES §4, `Field`):** the child of `Field` must be the control itself, or a component that forwards its props to it. `public.spec.ts` now finds both fields by their labels.
+
+### Added — End-to-end tests with Playwright (2026-11-24)
+
+First browser suite (`tests/e2e/`, `pnpm test:e2e`), the Phase 4 item that was never built and the first answer to SC-AUD-10 for the flows that run on the local stack.
+
+- **Setup:** `@playwright/test` 1.65.1 (exact), Chromium only; `playwright.config.ts` (one worker, production build served by `next start` on port 3101, French locale and `Africa/Casablanca`, trace and screenshot kept on failure). A global setup stops with the command to run when the local database is behind the code (migration 0039), the seed is missing, or the production build is older than the sources.
+- **Authenticator in the suite:** `helpers/totp.ts` computes RFC 6238 codes from the secret that the enrollment form shows, so the TOTP flow runs without a phone. Checked against the RFC test vectors (`totp.spec.ts`).
+- **Specs:**
+  - `public.spec.ts`: the directory in French and Arabic (`dir="rtl"`), the booking page without horizontal scroll at 375 px, the localized 404, the workspace guard, the security headers and request id (SC-AUD-04, -05), a wrong password (one generic answer), the HttpOnly session cookie (SC-AUD-06);
+  - `workspace.spec.ts`: every page of the receptionist menu answers in under 6 s with no script error and no placeholder left, and the pages of other roles are not in the menu;
+  - `staff-flow.spec.ts`: a patient file, a walk-in arrival with its ticket, the doctor opening the day, starting and ending the consultation, then reception issuing the invoice and taking the payment, across two browser sessions;
+  - `mfa.spec.ts`: an owner is stopped at the MFA page, enrolls, then reaches the clinic and its doctors page; a doctor sees the medical record offer MFA (migration 0039), enrolls, and the record opens.
+- **Local data:** each run adds one `Test E2E…` patient with its appointment, invoice and payment in the demo clinic Riad. The two MFA specs remove the authenticator they enrolled (`delete` on `auth.mfa_factors`, `@example.test` accounts only), so the seed accounts end as they began.
+- **Installed browser instead of a download:** `E2E_BROWSER_CHANNEL=chrome` (or `msedge`) runs the suite in the Chrome or Edge already on the machine; checked on 16 of the 17 tests (everything but the billing path), with the downloaded Chromium hidden.
+- **Browser check:** the global setup also stops, with `pnpm exec playwright install chromium`, when Chromium is not installed for this Playwright version, instead of failing every test with the same launch error.
+- **Not covered yet:** patient sign-in by SMS and online booking, notifications end to end (needs pg_cron and pg_net), Realtime, other roles' flows (admin, accountant), and a run in CI (it needs a Supabase stack in the runner).
+
+### Security — MFA required for the medical record, whatever the role (2026-11-24)
+
+- **Problem:** the doctor role works without MFA (`aal1`), yet it read and wrote its own patients' medical records: diagnoses, prescriptions (migration 0035). Owners, admins and accountants were the only members held to MFA, so the 🔐 marks of the RBAC matrix were met only because no other role held those permissions.
+- **Migration 0039 (`20261124003900_medical_records_mfa.sql`):**
+  - `permissions.requires_mfa` is set for the eight 🔐 permissions: `clinic.close`, `ownership.transfer`, `legal.accept_clinic_dpa`, `patients.export`, `medical_records.view`, `medical_records.write`, `invoices.void`, `payments.reverse`;
+  - `private.clinics_with_permission()` (every RLS policy and command) requires `aal2` for them, whatever the role;
+  - `private.require_permission()` answers `MFA_REQUIRED` when only the session strength is missing;
+  - `get_my_clinic_access()` also returns `mfa_locked_permissions`.
+- **Effect:**
+  - only doctor-role members see a change. Without MFA, their patient files show "Dossier médical" with an invitation to set up two-step verification instead of the record; their agenda, queue and patients are unchanged;
+  - the seed's Dr Karim (no TOTP) no longer sees medical records until he enrolls.
+- **App:** `Workspace.mfaLocked` and `needsMfa()`; fr/ar messages; the section title now comes from the dictionaries (it was hard-coded).
+- **Rules and docs:** BR-T-06, BR-D-01, RBAC §2, §3 (DOC 🔹🔐) and §5, DATABASE_SCHEMA (39 migrations).
+- **Tests:**
+  - `tests/db/medical-records.test.ts`: a doctor without MFA gets no row and `MFA_REQUIRED`, and keeps own patients and appointments; `get_my_clinic_access` lists the locked permissions; the same doctor with MFA reads the record;
+  - `tests/db/rbac.test.ts`: the 🔐 marks of RBAC_PERMISSION_MATRIX.md must equal `permissions.requires_mfa` (the document's "a test fails if they differ" now holds for MFA).
+
+### Changed — Smoother navigation in the clinic workspace (2026-11-24)
+
+- **Problem:** none of the 17 workspace pages had a `loading.tsx`. A click left the previous page on screen, with no sign of activity, until the next one had been fully rendered on the server. Measured on the development server as the demo receptionist: 0.7–2 s per navigation once compiled, and up to 4.3 s on a first visit.
+- **Page placeholders:** each workspace page has a `loading.tsx` with its own geometry (header, figures, sections, tables, detail and form panels), built from the new `src/shared/ui/page-skeleton.tsx`. `TableSkeleton` takes optional toolbar widths, and its label is optional inside a page placeholder (one status region per page).
+- **Route groups (URLs unchanged):** the dashboard moved to `w/[clinicSlug]/(tableau-de-bord)/`; the patient, invoice and schedule lists moved to `(liste)/`. A detail page therefore never shows its list's placeholder, and the dashboard placeholder never shows for other pages.
+- **Rail links:** a spinner appears on the clicked link while its page is on the way (`useLinkStatus`, after 150 ms).
+- **Dashboard figures:** `MetricStrip` links now use the locale-aware `Link`. Before, they pointed to `/w/…` without the locale, so each click went through a redirect.
+- **Docs:** UI_UX_GUIDELINES §5.4.
+- **Tests:** 3 unit tests (one status region per placeholder, a labelled table skeleton keeps its own, metric links). Typecheck, lint, 209 unit tests and the production build pass.
+- **Measured (demo receptionist, production build on port 3101):**
+  - the placeholder shows 26–85 ms after a click on the rail (Next.js prefetches it), and the page about 0.33 s after the click;
+  - opening a patient file from the list shows only the file's placeholder;
+  - in Arabic, the placeholder is mirrored and causes no horizontal scroll;
+  - the header never moves when the content replaces the placeholder. Measured on the development server, the patients and invoices tables also keep their exact position. On other pages, the first block can still move by up to 20 px when a description wraps differently.
+  - On the development server, the clicked link reacts within 30 ms and the placeholder shows after 0.5–0.7 s (no prefetching in development).
+
+### Changed — Platform console redesign: clinics and plans (2026-11-22)
+
+- **Clinics (`/platform`):** six independent key-figure cards (registered clinics, waiting for approval, trials ending within 7 days, unpaid subscriptions with the amount to collect, MRR, plan requests), each opening its list; one filter panel (follow-up chips, text search on name, slug, clinic e-mail, city or owner, account status, subscription status, plan, creation dates, sort order, "Tout effacer"), all kept in the address bar; sortable headers (name, appointments over 30 days, creation date) with `aria-sort`; owner name, e-mail and phone, team and appointments as separate columns; one `⋯` menu per clinic (view, edit details, manage subscription, activity history, status changes, each confirmed, destructive ones with a reason); cards instead of the table below `md` (no horizontal scroll); "1–25 sur N" and pages.
+- **Clinic page:** "Modifier" for the organization details (same rules as the clinic's settings; never the slug, time zone or status; not once closed; audited as the platform), and an activity history (organization changes only, field names, actor).
+- **Plans (`/platform/plans`):** three cards (active plans, subscribed clinics with the paying count, MRR); commercial and internal plans as two separate lists; limits, grace period, subscribed clinics (link to the filtered clinics list) and status per plan; one `⋯` menu (edit, view subscriptions, view usage by subscription status with MRR and clinics at a limit, retire or reactivate with a confirmation). A plan is never deleted; the trial plan of new clinics cannot be retired from the menu.
+- **Loading:** skeletons with the pages' geometry for the clinics list, a clinic page and the plans.
+- **Database (migration 0038):** `platform_search_clinics()` replaced (subscription status, creation dates, clinic e-mail, sort orders), `platform_update_clinic()`, `platform_clinic_history()`, `platform_set_plan_active()`, `platform_plan_usage()`; platform admins with MFA only, no patient-level data.
+- **Shared UI:** `StatCard`/`StatGrid` (documented exception to "no grid of KPI cards", UI_UX_GUIDELINES §5.6b and §8), `ConfirmDialog` can be opened from a menu (`open` without a trigger), `DataTable` columns take `sort` and `hideBelow: 'xl'`.
+- **Rules and docs:** BR-P-07, `platform.clinics.update` (RBAC §4), DATABASE_SCHEMA (38 migrations).
+- **Tests:** `tests/db/platform-console.test.ts` (5: access, filters and sort orders, editing and its audit, history without patient entries, plan retirement, usage and no deletion); unit tests for the filters, sort cycle, pages, status changes and clinic details (`platform.test.ts`), and for the menus and confirmations (`ui/platform-ui.test.tsx`).
+
+### Fixed — MFA and password reset tests (2026-11-22)
+
+- `src/modules/identity/mfa.test.tsx` loaded the real, server-only actions module (`vi.importActual`), so the file failed before any test ran; `password-reset.test.tsx` was an empty placeholder (no test), although `ForgotPasswordForm` and `NewPasswordForm` exist. Both now replace the actions module as a whole (`vi.hoisted` + `vi.mock`), render with the French dictionary and without CAPTCHA.
+- **MFA (3 tests):** enrollment shows the QR code and the secret, the code keeps digits only and enables "Vérifier" at 6 digits, an enrolled factor is verified without enrolling again, wrong code and failed enrollment are reported.
+- **Password reset (6 tests):** invalid e-mail refused locally, the same confirmation whatever the account, rate limit reported; new password rules and confirmation checked before the server, a valid password saved, a weak one reported.
+- Unit suite: 31 files, 196 tests, all green.
+
+### Fixed — Medical records migration (0035) rewritten to the real schema (2026-11-22)
+
+- **Problem:** `20261118003500_patient_medical_records.sql` (added outside the documented work) never applied: it inserted into `permissions(id, module, access_level)` and `role_permissions(permission_id)` with roles `owner`/`doctor`, which do not exist, so `pnpm test:db`, CI and `supabase db reset` failed at it.
+- **Rewritten in place** (it had never been recorded by any database): same tables, columns and `get_patient_medical_file()` for the application; permissions `medical_records.view`/`.write` for owners (MFA) and the doctor role; the doctor role limited to their own patients and to signing as their own doctor (same rule as `patients.view`); composite tenant keys; immutable clinic and patient; sizes checked; append-only notes; audit triggers (field names only) and `patient.medical_file_viewed` on every reading; a note linked to an appointment must be that patient's.
+- **BR-D-01** updated: clinical data is now recorded, for owners and treating doctors only. Real patient data still waits for the CNDP clearance (BR-D-05).
+- **Tests:** `tests/db/medical-records.test.ts` (4: owner record and audited reading, no access for other roles, owners without MFA, other clinics or the platform; doctor limited to own patients and own signature; append-only notes, clinic boundary, appointment check, sizes).
+
+### Added — Platform administration P1 (2026-11-22)
+
+From the analysis of the platform administration (2026-11-22).
+
+- **Approval queue:** "À valider" at the top of `/platform`, oldest first, with the owner's name and e-mail; rejecting or closing a clinic now needs a reason (BR-P-05), kept in `clinics.closure_reason` and shown on the clinic page.
+- **Owners are told by e-mail** (BR-P-06) when the platform approves, rejects, suspends, reactivates or closes their clinic, and 7 days before the trial ends: migrations 0036 (message types) and 0037 (fr/ar templates, planning from clinic events and a trial check, the worker sends account messages to staff and skips stale ones). Nothing leaves while no provider is configured (`NOTIFICATIONS_PROVIDER`).
+- **Search, filters, follow-ups and pages:** `platform_search_clinics()` (name, slug, city, owner name or e-mail; status; plan; to approve, trials ending, unpaid, expired, plan requests) and `platform_summary()` (counts, MRR = paid subscriptions of active clinics, amount past due).
+- **MRR:** labels in the dictionaries (they were hard-coded), computed in the database, with the number of paying subscriptions; unpaid ones are shown apart.
+- **Clinic page:** one call (`platform_get_clinic()`) instead of loading every clinic and every count; contacts and owners, usage against plan limits, the last 12 subscriptions, the plan request's note; the period start of the subscription form now defaults to the current period's first day.
+- **Tests:** `tests/db/platform-admin.test.ts` (8: access, summary and MRR, search and follow-ups with pages, clinic page, reasons, owner e-mails once and stale ones skipped, trial warning in the owner's language, changed trial skipped); 4 unit tests (`src/modules/platform/platform.test.ts`).
+
+### Changed — Logo on the navy navigation rail (2026-11-22)
+
+- The workspace and platform rails show the logo directly on the navy background instead of on a white box: `public/Logo_SmartCabin_inverse.png` is the official logo with the navy "Smart" letters turned white (mark and teal "Cabin" unchanged; contrast 15:1 and 6.6:1 on the rail). `Brand` uses it when `inverse` is set.
+- Verified on the production build: the dashboard rail loads the dark-background file and nothing light sits behind it; typecheck, lint and build pass.
+
 ### Added — Doctor profile and availability calendar (2026-11-17)
 
 Phase 4 of the patient portal plan.

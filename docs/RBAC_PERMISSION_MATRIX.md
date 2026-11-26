@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | **Draft for review** (system modeling phase) |
 | Date | 2026-11-10 |
-| Source of truth | After Phase 3, the seeded `permissions` and `role_permissions` tables. A test fails if they differ from this document |
+| Source of truth | After Phase 3, the seeded `permissions` and `role_permissions` tables. `tests/db/rbac.test.ts` fails if the 🔐 marks of §3 differ from `permissions.requires_mfa` |
 | Related | [SECURITY_MODEL.md](SECURITY_MODEL.md) (how permissions are enforced) · [BUSINESS_RULES.md](BUSINESS_RULES.md) |
 
 ---
@@ -31,7 +31,7 @@
 | ✅ | Allowed for the whole clinic |
 | 🔹 | Allowed within a scope: **own** = rows of the doctor linked to this user; for PATIENT, records linked to the account; other limits are given in the notes |
 | — | Not allowed |
-| 🔐 | Requires an `aal2` session. This is in addition to the rule that owner, admin, accountant and platform sessions are always `aal2` (§5) |
+| 🔐 | Requires an `aal2` session **whatever the role** (`permissions.requires_mfa`, migration 0039). This is in addition to the rule that owner, admin, accountant and platform sessions are always `aal2` (§5) |
 
 Columns: **OWN** clinic owner · **ADM** clinic admin · **DOC** doctor · **REC** receptionist · **ACC** accountant · **PAT** patient · **SA** super admin.
 
@@ -85,6 +85,8 @@ Columns: **OWN** clinic owner · **ADM** clinic admin · **DOC** doctor · **REC
 | `consents.record` | ✅ | ✅ | — | ✅ | — | 🔹 | — | PAT: own and dependents' |
 | `dsr.manage` | ✅ | ✅ | — | — | — | — | — | Data-subject requests |
 | `dsr.submit` | — | — | — | — | — | 🔹 | — | P1 |
+| `medical_records.view` | ✅🔐 | — | 🔹🔐 | — | — | — | — | Medical history and consultation notes (migration 0035). DOC: own patients only, and with MFA (migration 0039): without it, the patient file offers to set it up. Reading writes `patient.medical_file_viewed` to the audit log |
+| `medical_records.write` | ✅🔐 | — | 🔹🔐 | — | — | — | — | DOC: own patients only, notes signed as one of their own doctors. Notes are append-only |
 
 ### 3.4 Appointments
 
@@ -143,9 +145,10 @@ Columns: **OWN** clinic owner · **ADM** clinic admin · **DOC** doctor · **REC
 
 | Permission | Scope |
 | --- | --- |
-| `platform.clinics.view` | Clinic metadata: name, city, status, plan, counts. **No patient-level data** |
+| `platform.clinics.view` | Clinic metadata: name, city, status, plan, counts, and the owners' contact (name, e-mail, phone) for approval and support; the clinic's activity history restricted to organization entities (field names only). **No patient-level data** |
+| `platform.clinics.update` | Correct a clinic's organization details (name, legal name, ICE, city, address, phone, e-mail). Never the slug, time zone or status; refused once the clinic is closed; audited as the platform |
 | `platform.clinics.approve` / `.reject` / `.suspend` / `.reactivate` / `.close` | Clinic status lifecycle |
-| `platform.plans.manage` | Plans and features |
+| `platform.plans.manage` | Plans and features; retire or reactivate a plan (never delete one: the database refuses deleting a plan in use) |
 | `platform.subscriptions.manage` | Assign plans, periods, manual payment status |
 | `platform.metrics.view` | Aggregates per clinic (e.g. appointments per day, SMS volume). No row-level operational data |
 | `platform.specialties.manage` | Reference list |
@@ -163,7 +166,7 @@ There is **no** permission to read patients, appointments, queue entries, invoic
 | --- | --- | --- |
 | SUPER_ADMIN | **Required** (TOTP; passkeys later) | `aal2` for every request |
 | CLINIC_OWNER, CLINIC_ADMIN, ACCOUNTANT | **Required** at the first sign-in after joining | `aal2` for every workspace request |
-| DOCTOR, RECEPTIONIST | Optional in the MVP, recommended | `aal1` allowed. A clinic setting can require `aal2` (P1) |
+| DOCTOR, RECEPTIONIST | Optional in the MVP, recommended | `aal1` allowed, except for 🔐 permissions: a doctor needs `aal2` for the medical record (migration 0039). A clinic setting can require `aal2` for everything (P1) |
 | PATIENT | Phone OTP (possession) | Short session; re-OTP for cancelling or rescheduling after 24 h |
 
 ---
