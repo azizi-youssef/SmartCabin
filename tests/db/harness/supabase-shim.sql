@@ -67,6 +67,13 @@ create table auth.identities (
   unique (provider_id, provider)
 );
 
+-- Open sessions (GoTrue's auth.sessions, subset): blocking an account deletes its rows.
+create table auth.sessions (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz default now()
+);
+
 create function auth.uid() returns uuid
 language sql stable as $$
   select coalesce(

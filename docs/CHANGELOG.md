@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Nothing has been releas
 
 ## [Unreleased]
 
+### Added — User management by the platform (2026-11-26)
+
+Migration 0045: one page per staff account (`/platform/users/<id>`) with its memberships and the history of what the platform did, and the actions: block or allow sign-in everywhere (open sessions end), suspend, reactivate or remove a membership, change a role. A reason is required and kept; the last owner of a clinic is protected; every action is audited (`user_accounts.*` plus the membership's own row). The directory shows and filters blocked accounts. 7 database tests and an end-to-end spec against the real auth service. [SUPER_ADMIN_CONSOLE.md](SUPER_ADMIN_CONSOLE.md) §7.
+
 ### Added — E-mail to the clinic when the team answers a support ticket (2026-11-26)
 
 Migrations 0043 (event value) and 0044: a public answer plans one e-mail to the person who opened the ticket, through the existing pipeline and signed worker (fr/ar templates), at most one per ticket every 15 minutes, none for an internal note, skipped as stale if the person left or the clinic closed. The e-mail contains no text of the ticket. `jobs_claim_notifications` is replaced (0037 body, two changes). 7 database tests. [SUPER_ADMIN_CONSOLE.md](SUPER_ADMIN_CONSOLE.md) §6.

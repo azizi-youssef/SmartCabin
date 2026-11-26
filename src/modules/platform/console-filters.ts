@@ -23,7 +23,7 @@ function read<S extends z.ZodType>(schema: S, value: string | string[] | undefin
 
 // ---------------------------------------------------------------- users
 export const USER_ROLES = ['platform_admin', 'clinic_owner', 'clinic_admin', 'doctor', 'receptionist', 'accountant'] as const;
-export const USER_STATUSES = ['active', 'suspended', 'inactive'] as const;
+export const USER_STATUSES = ['active', 'suspended', 'inactive', 'blocked'] as const;
 export interface UserFilters {
   q: string | null;
   role: (typeof USER_ROLES)[number] | null;

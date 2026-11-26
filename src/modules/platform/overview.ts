@@ -53,7 +53,7 @@ export interface PlatformUserRow {
   fullName: string | null;
   email: string | null;
   isPlatformAdmin: boolean;
-  status: 'active' | 'suspended' | 'inactive';
+  status: 'active' | 'suspended' | 'inactive' | 'blocked';
   clinics: number;
   roles: string[];
   lastSignInAt: string | null;
@@ -62,7 +62,7 @@ export interface PlatformUserRow {
 
 const userRow = z.object({
   user_id: z.uuid(), full_name: z.string().nullable(), email: z.string().nullable(), is_platform_admin: z.boolean(),
-  account_status: z.enum(['active', 'suspended', 'inactive']), clinics: int, roles: z.array(z.string()),
+  account_status: z.enum(['active', 'suspended', 'inactive', 'blocked']), clinics: int, roles: z.array(z.string()),
   last_sign_in_at: z.string().nullable(), created_at: z.string(), total_count: int,
 });
 

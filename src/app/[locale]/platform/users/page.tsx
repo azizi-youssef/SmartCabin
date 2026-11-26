@@ -23,7 +23,7 @@ export async function generateMetadata() {
   return { title: t('title') };
 }
 
-const STATUS_TONE: Record<PlatformUserRow['status'], BadgeTone> = { active: 'success', suspended: 'danger', inactive: 'neutral' };
+const STATUS_TONE: Record<PlatformUserRow['status'], BadgeTone> = { active: 'success', suspended: 'danger', inactive: 'neutral', blocked: 'danger' };
 
 /**
  * Platform console, staff accounts: who can sign in to a clinic workspace, with their roles and
@@ -63,7 +63,7 @@ export default async function PlatformUsersPage({ searchParams }: { searchParams
       header: t('platformUsers.account'),
       cell: (u) => (
         <CellStack
-          primary={<span className="font-medium text-ink">{u.fullName ?? t('platformUsers.noName')}</span>}
+          primary={<Link href={`/platform/users/${u.id}`} className="focus-ring rounded-sm font-medium text-accent hover:underline">{u.fullName ?? u.email ?? t('platformUsers.noName')}</Link>}
           secondary={u.email ? <span dir="ltr">{u.email}</span> : undefined}
         />
       ),

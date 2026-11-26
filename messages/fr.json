@@ -1882,7 +1882,8 @@
     "status": {
       "active": "Actif",
       "suspended": "Suspendu",
-      "inactive": "Inactif"
+      "inactive": "Inactif",
+      "blocked": "Bloqué"
     }
   },
   "platformAudit": {
@@ -2148,5 +2149,78 @@
     "mfaActive": "Vérification en deux étapes obligatoire pour ce compte.",
     "mfaVerified": "Session vérifiée",
     "mfaNotVerified": "Session non vérifiée"
+  },
+  "platformUser": {
+    "title": "Compte utilisateur",
+    "back": "Tous les utilisateurs",
+    "accountTitle": "Compte",
+    "phone": "Téléphone",
+    "emailLanguage": "Langue des e-mails",
+    "createdAt": "Compte créé le",
+    "role": "Rôle",
+    "statusSince": "Depuis",
+    "membershipsTitle": "Appartenances aux cliniques",
+    "membershipsHint": "Le rôle et le statut dans chaque clinique. Une clinique garde toujours au moins un propriétaire actif.",
+    "noMemberships": "Aucune appartenance.",
+    "historyTitle": "Historique des actions de la plateforme",
+    "historyHint": "Ce que la plateforme a fait sur ce compte, avec le motif.",
+    "noHistory": "Aucune action de la plateforme sur ce compte.",
+    "reasonLabel": "Motif",
+    "reason": "Motif",
+    "reasonHint": "Au moins 3 caractères. Il est conservé dans l’historique et le journal d’audit.",
+    "keep": "Ne rien changer",
+    "blockedNotice": "La connexion de ce compte est bloquée dans toutes les cliniques. Ses sessions ouvertes ont été fermées.",
+    "adminNotice": "Administrateur de la plateforme : ce compte ne se gère pas depuis cette page.",
+    "block": "Bloquer la connexion",
+    "unblock": "Rétablir la connexion",
+    "blockTitle": "Bloquer {name} ?",
+    "blockBody": "Cette personne ne pourra plus se connecter, dans aucune clinique, et ses sessions ouvertes sont fermées. Ses données et ses appartenances ne sont pas modifiées.",
+    "unblockTitle": "Rétablir la connexion de {name} ?",
+    "unblockBody": "Cette personne pourra de nouveau se connecter avec ses appartenances actuelles.",
+    "blocked": "Connexion bloquée",
+    "unblocked": "Connexion rétablie",
+    "memberStatus": {
+      "active": "Actif",
+      "suspended": "Suspendu",
+      "removed": "Retiré"
+    },
+    "member": {
+      "suspended": "Suspendre",
+      "suspendedOf": "Suspendre dans {clinic}",
+      "suspendedTitle": "Suspendre dans {clinic} ?",
+      "suspendedBody": "La personne perd l’accès à cette clinique seulement. Le propriétaire de la clinique peut la réactiver.",
+      "active": "Réactiver",
+      "activeOf": "Réactiver dans {clinic}",
+      "activeTitle": "Réactiver dans {clinic} ?",
+      "activeBody": "La personne retrouve l’accès à cette clinique, avec son rôle actuel.",
+      "removed": "Retirer",
+      "removedOf": "Retirer de {clinic}",
+      "removedTitle": "Retirer de {clinic} ?",
+      "removedBody": "Définitif : la personne ne revient dans cette clinique que par une nouvelle invitation.",
+      "changeRole": "Changer le rôle",
+      "roleOf": "Changer le rôle dans {clinic}",
+      "roleTitle": "Changer le rôle dans {clinic}",
+      "roleBody": "Le nouveau rôle s’applique tout de suite, dans cette clinique seulement.",
+      "newRole": "Nouveau rôle",
+      "done": "Modification enregistrée"
+    },
+    "actions": {
+      "blocked": "Connexion bloquée",
+      "unblocked": "Connexion rétablie",
+      "member_suspended": "Appartenance suspendue",
+      "member_reactivated": "Appartenance réactivée",
+      "member_removed": "Retiré de la clinique",
+      "role_changed": "Rôle : {from} → {to}"
+    },
+    "values": {
+      "active": "Actif",
+      "suspended": "Suspendu",
+      "removed": "Retiré",
+      "clinic_owner": "Propriétaire",
+      "clinic_admin": "Administrateur",
+      "doctor": "Médecin",
+      "receptionist": "Accueil",
+      "accountant": "Comptable"
+    }
   }
 }

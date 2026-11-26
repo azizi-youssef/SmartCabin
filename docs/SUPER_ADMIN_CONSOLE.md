@@ -22,14 +22,15 @@ and counts, and are not executable by `anon`.
 | Approval, rejection, suspension (with reason), reactivation, controlled closure | Done | `platform_set_clinic_status` (0037) |
 | Edit a clinic, clinic activity history | Done | `platform_update_clinic`, `platform_clinic_history` (0038) |
 | Plans, prices, limits, trial and grace periods, upgrade requests, expiry | Done | `subscription_*` (0029), `platform_save_plan`, `platform_plan_usage` |
-| Platform user directory | **Added (0040)**, read-only | `platform_search_users`, `/platform/users` |
+| Platform user directory | **Added (0040), actions (0045)** | `platform_search_users`, `/platform/users` ("Gestion des utilisateurs") |
 | Audit trail view | **Added (0040)** | `platform_audit_search`, `/platform/audit` |
 | Monitoring (database, notification worker, sign-ins) | **Added (0040)**, counts only | `platform_monitoring`, `/platform/monitoring` |
 | Immutable audit | Done (0007): append-only trigger, no `update`/`delete` grant, field names only | `audit_logs` |
 | Payment history, refunds, outstanding payments, month and year comparisons, CSV export | **Added (0041)** | `subscription_payments`, `platform_*_subscription_payment`, `platform_finance_summary`, `/platform/finance`, `/api/platform/payments` |
 | PDF export | **Not done** | the finance page prints from the browser; a generated PDF needs a layout and the accountant's legal mentions |
 | Support tickets, priorities, assignment, status, internal notes, resolution history | **Added (0042)** | `support_*`, `platform_*_support_*`, `/platform/support`, clinic page `/w/<clinic>/support` |
-| Role management, account suspension, invitations from the platform | **Not done on purpose** | tenant boundary (see §3) |
+| Role management, account suspension, sign-in block | **Added (0045)** | `platform_set_member_role/status`, `platform_set_user_blocked`, `/platform/users/<id>` (see §7) |
+| Invitations from the platform | **Not done** | still the clinic owner's (see §7) |
 | API error and latency monitoring, security alerts | **Not in the database** | host log drain (see §3) |
 
 Observed gaps, none introduced by this work: refused attempts are not in `audit_logs` (only committed
@@ -78,9 +79,7 @@ Each item needs a product or legal decision first.
 
 1. ~~Subscription payments and refunds~~ — done in 0041, see §5.
 2. ~~Support center~~ — done in 0042, see §6.
-3. **Platform-level account suspension and invitations.** A dedicated audited command
-   (`platform_suspend_user`) acting on `clinic_members.status` across clinics, with a reason, plus the
-   already existing invitation flows surfaced read-only. Decide first who may do it.
+3. ~~Platform-level account suspension~~ — done in 0045, see §7. Invitations stay with the clinic.
 4. **Persistent failure log for refused administrative attempts.** Today a refused call is only in the
    server logs. A `platform_admin_attempts` append-only table would complete "operation outcome".
 5. **Visual identity.** The requested palette (navy `#102B3D`, background `#F4F7FA`, accent `#16B8A6`)
@@ -156,3 +155,33 @@ assignee changes, who and when: the resolution history). All access is by functi
 - **Not done.** A notification to the platform when a clinic writes (the queue and its figures are the signal
   for now); attachments (they would need a storage policy and a scan, and invite patient data); statistics
   per category.
+
+## 7. User management by the platform (migration 0045)
+
+The directory (`/platform/users`, "Gestion des utilisateurs") links each staff account to its page
+(`/platform/users/<id>`): account, memberships (clinic, role, status) and the history of what the platform
+did, with the reasons. A platform admin with MFA can:
+
+- **Block or allow sign-in everywhere** (`platform_set_user_blocked`): `auth.users.banned_until` is set
+  (100 years) or cleared, and the account's open sessions are deleted. A token already issued lives until
+  it expires (at most an hour). Not for platform admins, not for oneself. The directory shows "Bloqué" and
+  filters on it. The end-to-end test signs in as the blocked person against the real auth service: refused.
+- **Suspend, reactivate or remove one membership** (`platform_set_member_status`): the same
+  `clinic_members.status` the clinic's owner manages, for one clinic. A removed member returns only through
+  a new invitation (`MEMBER_REMOVED`).
+- **Change one membership's role** (`platform_set_member_role`), for an active member.
+
+Rules that hold whoever acts: a reason of 3 to 300 characters is required and kept; the last active owner of
+a clinic cannot be demoted, suspended or removed (`LAST_OWNER`, checked before anything is written and again
+by the deferred trigger at commit); nothing in a closed clinic (`CLINIC_NOT_ACTIVE`); a platform admin cannot
+change their own membership; an unchanged value writes nothing. Each action is two audit rows: the
+membership's own (field names, actor `platform_admin`) and a `user_accounts.*` row with the reason, listed in
+the account's history and in the audit view (new entity `user_accounts`). Staff accounts only: a patient
+portal account or a stranger answers `NOT_FOUND`.
+
+- **Tests.** `tests/db/platform-user-management.test.ts` (7), `tests/e2e/user-management.spec.ts`
+  (block with a refused sign-in, unblock, role, suspend, reactivate, history with reasons, audit trail,
+  platform admin not manageable). The test harness gained a minimal `auth.sessions` table.
+- **Not done.** Notifying the person (e-mail) when blocked or suspended; inviting or re-inviting from the
+  platform; blocking a platform admin (revoking one is a database operation by design); a bulk action over
+  several accounts.

@@ -197,3 +197,27 @@ export async function refundSubscriptionPayment(input: { paymentId: string; amou
     p_reason: parsed.data.reason,
   });
 }
+
+const reason = z.string().trim().min(3).max(300);
+const clinicRole = z.enum(['clinic_owner', 'clinic_admin', 'doctor', 'receptionist', 'accountant']);
+
+/** Blocks or allows a staff account's sign-in everywhere (migration 0045); the reason is kept in the account's history. */
+export async function setUserBlocked(userId: string, blocked: boolean, why: string): Promise<ActionResult> {
+  const parsed = z.object({ userId: z.uuid(), blocked: z.boolean(), why: reason }).safeParse({ userId, blocked, why });
+  if (!parsed.success) return { ok: false, code: 'VALIDATION_FAILED' };
+  return rpc('platform_set_user_blocked', { p_user_id: parsed.data.userId, p_blocked: parsed.data.blocked, p_reason: parsed.data.why });
+}
+
+/** Suspends, reactivates or removes one membership. The clinic keeps its last owner (LAST_OWNER). */
+export async function setMemberStatus(memberId: string, status: 'active' | 'suspended' | 'removed', why: string): Promise<ActionResult> {
+  const parsed = z.object({ memberId: z.uuid(), status: z.enum(['active', 'suspended', 'removed']), why: reason }).safeParse({ memberId, status, why });
+  if (!parsed.success) return { ok: false, code: 'VALIDATION_FAILED' };
+  return rpc('platform_set_member_status', { p_member_id: parsed.data.memberId, p_status: parsed.data.status, p_reason: parsed.data.why });
+}
+
+/** Changes one active membership's role. The clinic keeps its last owner (LAST_OWNER). */
+export async function setMemberRole(memberId: string, role: string, why: string): Promise<ActionResult> {
+  const parsed = z.object({ memberId: z.uuid(), role: clinicRole, why: reason }).safeParse({ memberId, role, why });
+  if (!parsed.success) return { ok: false, code: 'VALIDATION_FAILED' };
+  return rpc('platform_set_member_role', { p_member_id: parsed.data.memberId, p_role: parsed.data.role, p_reason: parsed.data.why });
+}

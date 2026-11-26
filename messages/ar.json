@@ -1882,7 +1882,8 @@
     "status": {
       "active": "نشط",
       "suspended": "معلّق",
-      "inactive": "غير نشط"
+      "inactive": "غير نشط",
+      "blocked": "محظور"
     }
   },
   "platformAudit": {
@@ -2148,5 +2149,78 @@
     "mfaActive": "التحقق بخطوتين إلزامي لهذا الحساب.",
     "mfaVerified": "جلسة موثّقة",
     "mfaNotVerified": "جلسة غير موثّقة"
+  },
+  "platformUser": {
+    "title": "حساب مستخدم",
+    "back": "كل المستخدمين",
+    "accountTitle": "الحساب",
+    "phone": "الهاتف",
+    "emailLanguage": "لغة الرسائل الإلكترونية",
+    "createdAt": "تاريخ إنشاء الحساب",
+    "role": "الدور",
+    "statusSince": "منذ",
+    "membershipsTitle": "العضويات في العيادات",
+    "membershipsHint": "الدور والحالة في كل عيادة. تحتفظ كل عيادة دائماً بمالك نشط واحد على الأقل.",
+    "noMemberships": "لا توجد عضويات.",
+    "historyTitle": "سجل إجراءات المنصة",
+    "historyHint": "ما فعلته المنصة على هذا الحساب، مع السبب.",
+    "noHistory": "لا توجد إجراءات للمنصة على هذا الحساب.",
+    "reasonLabel": "السبب",
+    "reason": "السبب",
+    "reasonHint": "3 أحرف على الأقل. يُحفظ في السجل وفي سجل التدقيق.",
+    "keep": "عدم تغيير أي شيء",
+    "blockedNotice": "تم حظر دخول هذا الحساب في كل العيادات، وأُغلقت جلساته المفتوحة.",
+    "adminNotice": "مسؤول المنصة: لا يُدار هذا الحساب من هذه الصفحة.",
+    "block": "حظر الدخول",
+    "unblock": "إعادة الدخول",
+    "blockTitle": "حظر {name}؟",
+    "blockBody": "لن يستطيع هذا الشخص تسجيل الدخول في أي عيادة، وتُغلق جلساته المفتوحة. لا تتغير بياناته ولا عضوياته.",
+    "unblockTitle": "إعادة دخول {name}؟",
+    "unblockBody": "سيستطيع هذا الشخص تسجيل الدخول من جديد بعضوياته الحالية.",
+    "blocked": "تم حظر الدخول",
+    "unblocked": "تمت إعادة الدخول",
+    "memberStatus": {
+      "active": "نشط",
+      "suspended": "معلّق",
+      "removed": "مُزال"
+    },
+    "member": {
+      "suspended": "تعليق",
+      "suspendedOf": "تعليق في {clinic}",
+      "suspendedTitle": "التعليق في {clinic}؟",
+      "suspendedBody": "يفقد الشخص الوصول إلى هذه العيادة فقط. يمكن لمالك العيادة إعادة تفعيله.",
+      "active": "إعادة التفعيل",
+      "activeOf": "إعادة التفعيل في {clinic}",
+      "activeTitle": "إعادة التفعيل في {clinic}؟",
+      "activeBody": "يستعيد الشخص الوصول إلى هذه العيادة بدوره الحالي.",
+      "removed": "إزالة",
+      "removedOf": "إزالة من {clinic}",
+      "removedTitle": "الإزالة من {clinic}؟",
+      "removedBody": "إجراء نهائي: لا يعود الشخص إلى هذه العيادة إلا بدعوة جديدة.",
+      "changeRole": "تغيير الدور",
+      "roleOf": "تغيير الدور في {clinic}",
+      "roleTitle": "تغيير الدور في {clinic}",
+      "roleBody": "يُطبَّق الدور الجديد فوراً، في هذه العيادة فقط.",
+      "newRole": "الدور الجديد",
+      "done": "تم حفظ التعديل"
+    },
+    "actions": {
+      "blocked": "تم حظر الدخول",
+      "unblocked": "تمت إعادة الدخول",
+      "member_suspended": "تم تعليق العضوية",
+      "member_reactivated": "تمت إعادة تفعيل العضوية",
+      "member_removed": "أُزيل من العيادة",
+      "role_changed": "الدور: {from} ← {to}"
+    },
+    "values": {
+      "active": "نشط",
+      "suspended": "معلّق",
+      "removed": "مُزال",
+      "clinic_owner": "المالك",
+      "clinic_admin": "المسؤول الإداري",
+      "doctor": "طبيب",
+      "receptionist": "الاستقبال",
+      "accountant": "المحاسب"
+    }
   }
 }
