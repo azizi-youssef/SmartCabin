@@ -1,9 +1,9 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock, Mail, type LucideIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -17,6 +17,22 @@ import { InlineAlert } from '@/shared/ui/states';
 import { sendPhoneCode, signInWithPassword, startTotpEnrollment, verifyPhoneCode, verifyTotp, type TotpEnrollment } from '../actions';
 
 const signInSchema = z.object({ email: z.email('invalid'), password: z.string().min(1, 'required') });
+
+/**
+ * An input with a leading icon (and an optional trailing control). `Field` puts the id, the
+ * description and the error on its direct child, so that child must be the input itself: with a
+ * bare wrapper div around it, the label and the error pointed at the div and the input had no
+ * accessible name. Everything `Field` injects is forwarded to the input.
+ */
+function IconInput({ icon: Icon, trailing, ...props }: InputHTMLAttributes<HTMLInputElement> & { icon: LucideIcon; trailing?: ReactNode }) {
+  return (
+    <div className="relative">
+      <Icon aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-subtle" />
+      <Input {...props} />
+      {trailing}
+    </div>
+  );
+}
 
 /** Staff sign-in. One generic error for unknown email or wrong password (no enumeration). */
 export function SignInForm() {
@@ -40,39 +56,37 @@ export function SignInForm() {
   return (
     <form noValidate onSubmit={onSubmit} className="grid gap-4.5">
       <Field id="email" label={t('auth.email')} required error={form.formState.errors.email ? t('errors.VALIDATION_FAILED') : undefined}>
-        <div className="relative">
-          <Mail aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-subtle" />
-          <Input
-            type="email"
-            autoComplete="username"
-            dir="ltr"
-            placeholder={locale === 'ar' ? 'doctor@example.test' : 'docteur@example.test'}
-            className="ps-9.5 text-start transition-all duration-200 focus:border-accent focus:ring-2 focus:ring-accent/20"
-            {...form.register('email')}
-          />
-        </div>
+        <IconInput
+          icon={Mail}
+          type="email"
+          autoComplete="username"
+          dir="ltr"
+          placeholder={locale === 'ar' ? 'doctor@example.test' : 'docteur@example.test'}
+          className="ps-9.5 text-start transition-all duration-200 focus:border-accent focus:ring-2 focus:ring-accent/20"
+          {...form.register('email')}
+        />
       </Field>
 
       <Field id="password" label={t('auth.password')} required error={form.formState.errors.password ? t('patients.form.errors.required') : undefined}>
-        <div className="relative">
-          <Lock aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-subtle" />
-          <Input
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="current-password"
-            dir="ltr"
-            placeholder="••••••••••••"
-            className="pe-10 ps-9.5 text-start transition-all duration-200 focus:border-accent focus:ring-2 focus:ring-accent/20"
-            {...form.register('password')}
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword((prev) => !prev)}
-            aria-label={showPassword ? (locale === 'ar' ? 'إخفاء كلمة المرور' : 'Masquer le mot de passe') : (locale === 'ar' ? 'إظهار كلمة المرور' : 'Afficher le mot de passe')}
-            className="focus-ring absolute end-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-ink-subtle transition-colors hover:text-ink hover:bg-surface-sunken"
-          >
-            {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-          </button>
-        </div>
+        <IconInput
+          icon={Lock}
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="current-password"
+          dir="ltr"
+          placeholder="••••••••••••"
+          className="pe-10 ps-9.5 text-start transition-all duration-200 focus:border-accent focus:ring-2 focus:ring-accent/20"
+          trailing={
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? (locale === 'ar' ? 'إخفاء كلمة المرور' : 'Masquer le mot de passe') : (locale === 'ar' ? 'إظهار كلمة المرور' : 'Afficher le mot de passe')}
+              className="focus-ring absolute end-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-ink-subtle transition-colors hover:text-ink hover:bg-surface-sunken"
+            >
+              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          }
+          {...form.register('password')}
+        />
       </Field>
 
       <Captcha onToken={setCaptchaToken} resetKey={captchaKey} />
