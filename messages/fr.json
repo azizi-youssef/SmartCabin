@@ -54,7 +54,7 @@
     "analytics": "Statistiques",
     "subscription": "Abonnement",
     "plans": "Formules",
-    "platformUsers": "Comptes",
+    "platformUsers": "Gestion des utilisateurs",
     "audit": "Journal d'audit",
     "monitoring": "Supervision",
     "support": "Support",
@@ -1864,7 +1864,7 @@
     }
   },
   "platformUsers": {
-    "title": "Comptes du personnel",
+    "title": "Gestion des utilisateurs",
     "subtitle": "Comptes qui accèdent à une clinique ou à la plateforme. Les rôles et les suspensions sont gérés par le gérant de chaque clinique ; aucun compte patient n’apparaît ici.",
     "listTitle": "Comptes",
     "searchLabel": "Rechercher un compte",

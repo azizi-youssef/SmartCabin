@@ -51,9 +51,9 @@ test('the platform admin needs MFA, then sees figures, accounts, audit trail and
 
   const menu = page.getByRole('navigation', { name: 'Navigation principale' });
 
-  await menu.getByRole('link', { name: 'Comptes', exact: true }).click();
+  await menu.getByRole('link', { name: 'Gestion des utilisateurs', exact: true }).click();
   await expect(page).toHaveURL(/\/fr\/platform\/users$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Comptes du personnel' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Gestion des utilisateurs' })).toBeVisible();
   await expect(page.getByRole('table')).toContainText(ADMIN);
   await page.locator('#users-q').fill('salma');
   await page.getByRole('button', { name: 'Appliquer' }).click();
