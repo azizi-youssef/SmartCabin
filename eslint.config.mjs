@@ -36,6 +36,6 @@ export default defineConfig([
       }],
     },
   },
-  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'coverage/**', 'supabase/**',
+  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'coverage/**', 'supabase/**', 'playwright-report/**', 'test-results/**',
     'src/shared/lib/supabase/database.types.ts']),
 ]);
