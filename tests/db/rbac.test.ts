@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { actAs, asPostgres, asUser, count, createPool, failure, one, rowCount, withRollback, type Db } from './helpers/db';
@@ -15,6 +17,22 @@ afterAll(async () => {
 async function scenario(fn: (db: Db, w: World) => Promise<void>): Promise<void> {
   await withRollback(pool, async (db) => fn(db, await createWorld(db)));
 }
+
+describe('MFA marks (🔐)', () => {
+  it('in RBAC_PERMISSION_MATRIX.md are exactly the permissions the database holds to aal2 (requires_mfa)', async () => {
+    const doc = readFileSync(new URL('../../docs/RBAC_PERMISSION_MATRIX.md', import.meta.url), 'utf8');
+    const marked = [...doc.matchAll(/^\| `([a-z_.]+)` \|(.*)$/gm)]
+      .filter((m) => (m[2] ?? '').includes('🔐'))
+      .map((m) => m[1] ?? '')
+      .sort();
+    await withRollback(pool, async (db) => {
+      await actAs(db, asPostgres);
+      const held = (await db.query<{ key: string }>('select key from public.permissions where requires_mfa')).rows.map((r) => r.key).sort();
+      expect(held).toHaveLength(8);
+      expect(marked).toEqual(held);
+    });
+  });
+});
 
 describe('scoped visibility', () => {
   it('limits a practitioner-only doctor to their own appointments and patients', async () => {
