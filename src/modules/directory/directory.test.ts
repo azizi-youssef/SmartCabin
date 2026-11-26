@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { formatWeekdayName } from '@/shared/lib/format';
 
 import {
-  bookingHref, calendarDays, DEFAULT_FILTERS, directoryHref, doctorInitials, hasActiveFilters, hoursByWeekday, lastChecked, pageCount,
+  activeFilterTags, bookingHref, calendarDays, DEFAULT_FILTERS, directoryHref, doctorInitials, hasActiveFilters, hoursByWeekday, lastChecked, pageCount,
   parseDirectoryFilters, parseProfileParams, pickDay, profileHref, relativeDay, sectionsOf, specialtyOptions, type DirectoryDoctor,
   type DirectoryFacets,
 } from './domain';
@@ -62,6 +62,25 @@ describe('directory filters in the address bar', () => {
     expect(hasActiveFilters(DEFAULT_FILTERS)).toBe(false);
     expect(hasActiveFilters({ ...DEFAULT_FILTERS, sort: 'nom', page: 4 })).toBe(false);
     expect(hasActiveFilters({ ...DEFAULT_FILTERS, withinDays: 3 })).toBe(true);
+  });
+
+  it('lists the filters that are set as tags, each with the link that removes only it', () => {
+    expect(activeFilterTags(DEFAULT_FILTERS)).toEqual([]);
+    // The sort and the page are not filters.
+    expect(activeFilterTags({ ...DEFAULT_FILTERS, sort: 'nom', page: 3 })).toEqual([]);
+
+    const f = parseDirectoryFilters({ q: 'karim', specialite: 'cardiologie', ville: 'Nador', cabinet: 'al-amal', dispo: '3', prix: '300', tri: 'nom', page: '2' });
+    const tags = activeFilterTags(f);
+    expect(tags.map((t) => [t.kind, t.value])).toEqual([
+      ['q', 'karim'], ['specialty', 'cardiologie'], ['city', 'Nador'], ['clinic', 'al-amal'], ['availability', '3'], ['price', '300'],
+    ]);
+    // Removing one keeps the others and the sort, and goes back to page 1.
+    const city = tags.find((t) => t.kind === 'city');
+    expect(city?.removeHref).toBe('/medecins?q=karim&specialite=cardiologie&cabinet=al-amal&prix=300&dispo=3&tri=nom');
+    expect(tags.find((t) => t.kind === 'q')?.removeHref).toBe('/medecins?specialite=cardiologie&ville=Nador&cabinet=al-amal&prix=300&dispo=3&tri=nom');
+    // The last filter removed leaves the plain directory (the sort stays).
+    expect(activeFilterTags({ ...DEFAULT_FILTERS, city: 'Nador' })[0]?.removeHref).toBe('/medecins');
+    expect(activeFilterTags({ ...DEFAULT_FILTERS, city: 'Nador', sort: 'dispo' })[0]?.removeHref).toBe('/medecins?tri=dispo');
   });
 
   it('counts pages, at least one', () => {

@@ -18,6 +18,7 @@ import { Button } from '@/shared/ui/button';
 import { ErrorState } from '@/shared/ui/states';
 
 import { ServiceUnavailablePage } from '../../_components/service-unavailable';
+import { PublicContainer } from '../_components/public-container';
 import { PublicHeader } from '../_components/public-header';
 
 export async function generateMetadata({ params }: { params: Promise<{ doctorId: string }> }) {
@@ -82,7 +83,7 @@ export default async function DoctorProfilePage({ params, searchParams }: {
   return (
     <div className="min-h-dvh bg-canvas">
       <PublicHeader />
-      <main id="main" tabIndex={-1} className="mx-auto grid max-w-5xl gap-5 px-4 py-6">
+      <PublicContainer as="main" id="main" tabIndex={-1} className="grid gap-5 py-6 outline-none lg:py-8">
         <Link href="/medecins" className="focus-ring inline-flex w-fit items-center gap-1 rounded-sm text-small font-medium text-accent hover:underline">
           <ChevronLeft aria-hidden className="size-4 flip-rtl" />{t('directory.profile.back')}
         </Link>
@@ -213,7 +214,7 @@ export default async function DoctorProfilePage({ params, searchParams }: {
           </div>
         </div>
         <p className="text-caption text-ink-subtle">{t('directory.profile.note')}</p>
-      </main>
+      </PublicContainer>
     </div>
   );
 }

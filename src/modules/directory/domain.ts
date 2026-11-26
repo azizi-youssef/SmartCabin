@@ -128,6 +128,29 @@ export function directoryHref(current: DirectoryFilters, change: Partial<Directo
   return query ? `/medecins?${query}` : '/medecins';
 }
 
+/** What the page shows as a removable tag for each filter that is set. */
+export type FilterTagKind = 'q' | 'specialty' | 'city' | 'clinic' | 'availability' | 'price';
+
+export interface FilterTag {
+  kind: FilterTagKind;
+  /** The raw value: the text, the specialty code, the city, the clinic slug, the days, the ceiling. */
+  value: string;
+  /** The directory without this one filter (the others, and the sort, are kept; back to page 1). */
+  removeHref: string;
+}
+
+/** The filters that are set, as tags, in reading order. The sort and the page are not filters. */
+export function activeFilterTags(f: DirectoryFilters): FilterTag[] {
+  const tags: FilterTag[] = [];
+  if (f.q) tags.push({ kind: 'q', value: f.q, removeHref: directoryHref(f, { q: null }) });
+  if (f.specialty) tags.push({ kind: 'specialty', value: f.specialty, removeHref: directoryHref(f, { specialty: null }) });
+  if (f.city) tags.push({ kind: 'city', value: f.city, removeHref: directoryHref(f, { city: null }) });
+  if (f.clinic) tags.push({ kind: 'clinic', value: f.clinic, removeHref: directoryHref(f, { clinic: null }) });
+  if (f.withinDays) tags.push({ kind: 'availability', value: String(f.withinDays), removeHref: directoryHref(f, { withinDays: null }) });
+  if (f.maxPrice) tags.push({ kind: 'price', value: String(f.maxPrice), removeHref: directoryHref(f, { maxPrice: null }) });
+  return tags;
+}
+
 export function pageCount(total: number, size = DIRECTORY_PAGE_SIZE): number {
   return Math.max(1, Math.ceil(total / size));
 }
