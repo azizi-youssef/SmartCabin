@@ -48,6 +48,7 @@ export default async function WorkspaceLayout({ children, params }: { children: 
   if (can(ws, 'schedules.view')) clinicItems.push({ href: `${base}/schedules`, label: t('nav.schedules'), icon: 'schedules' });
   if (can(ws, 'members.view')) clinicItems.push({ href: `${base}/team`, label: t('nav.team'), icon: 'team' });
   if (can(ws, 'subscription.view')) clinicItems.push({ href: `${base}/subscription`, label: t('nav.subscription'), icon: 'subscription' });
+  if (ws.role === 'clinic_owner' || ws.role === 'clinic_admin') clinicItems.push({ href: `${base}/support`, label: t('nav.support'), icon: 'support' });
   if (can(ws, 'clinic.settings.update') || can(ws, 'clinic.profile.update') || can(ws, 'clinic.closures.manage')) {
     clinicItems.push({ href: `${base}/settings`, label: t('nav.settings'), icon: 'settings' });
   }

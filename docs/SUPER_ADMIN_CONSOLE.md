@@ -28,7 +28,7 @@ and counts, and are not executable by `anon`.
 | Immutable audit | Done (0007): append-only trigger, no `update`/`delete` grant, field names only | `audit_logs` |
 | Payment history, refunds, outstanding payments, month and year comparisons, CSV export | **Added (0041)** | `subscription_payments`, `platform_*_subscription_payment`, `platform_finance_summary`, `/platform/finance`, `/api/platform/payments` |
 | PDF export | **Not done** | the finance page prints from the browser; a generated PDF needs a layout and the accountant's legal mentions |
-| Support tickets, assignment, internal notes | **Missing** | needs tables (see §4) |
+| Support tickets, priorities, assignment, status, internal notes, resolution history | **Added (0042)** | `support_*`, `platform_*_support_*`, `/platform/support`, clinic page `/w/<clinic>/support` |
 | Role management, account suspension, invitations from the platform | **Not done on purpose** | tenant boundary (see §3) |
 | API error and latency monitoring, security alerts | **Not in the database** | host log drain (see §3) |
 
@@ -77,10 +77,7 @@ The database returns raw counts; ratios are computed once in `src/modules/platfo
 Each item needs a product or legal decision first.
 
 1. ~~Subscription payments and refunds~~ — done in 0041, see §5.
-2. **Support center.** Tables `support_tickets` and `support_ticket_notes` (priority, status,
-   assignee, requester clinic, internal flag). RLS: a clinic's owner sees its own tickets, platform
-   admins see all tickets but, like everything here, no patient data; tickets must never carry patient
-   data (a warning in the form, a length limit, no attachment in the first version).
+2. ~~Support center~~ — done in 0042, see §6.
 3. **Platform-level account suspension and invitations.** A dedicated audited command
    (`platform_suspend_user`) acting on `clinic_members.status` across clinics, with a reason, plus the
    already existing invitation flows surfaced read-only. Decide first who may do it.
@@ -121,3 +118,34 @@ One table, `subscription_payments` (not the clinics' patient `payments`): clinic
 - **Known limits.** The "record a payment" form lists up to 100 clinics (active or suspended) by name;
   a larger fleet needs a search field. Amounts are in MAD only. VAT, invoices to clinics and PDF
   receipts are not generated: they need an accountant's decision (BR-F-09) before commercial use.
+
+## 6. Support center (migration 0042)
+
+Three tables, closed to every API role (RLS on, no policy, no grant): `support_tickets` (subject,
+category, priority, status, requester, assignee, version), `support_messages` (append-only; a platform
+message may be an internal note) and `support_ticket_events` (append-only: creation, status, priority and
+assignee changes, who and when: the resolution history). All access is by function.
+
+- **Clinic side.** Owner and admin of the clinic only, with MFA, **also when the clinic is suspended or its
+  subscription expired** (that is when it most needs to write); a closed clinic has no access. Functions:
+  `support_open_ticket`, `support_reply`, `support_list_tickets`, `support_get_thread`. The clinic never
+  receives the priority, the assignee, an internal note or the name of the platform person who answered
+  ("Équipe SmartCabin"). A ticket someone else owns and a ticket that does not exist both answer
+  `NOT_FOUND`. 10 tickets per clinic per hour (`RATE_LIMITED`).
+- **Platform side.** Platform admin with MFA: search (active first, urgent first, oldest first), one ticket
+  with its thread and history, summary figures (active, unassigned, urgent, mine, waiting for the clinic,
+  resolved in 30 days, average resolution time), update and reply.
+- **Life cycle.** `open`, `in_progress`, `waiting_clinic`, `resolved`, `closed`. A public platform answer
+  on an open or in-progress ticket sets `waiting_clinic`; a clinic reply on a waiting or resolved ticket
+  reopens it (and clears the resolution date); resolved can only be reopened or closed; closed is final
+  for both sides (`TICKET_CLOSED`). Assignment accepts an active platform admin only. A change carries
+  the ticket's `version`: a stale page is refused (`STALE_STATE`), nothing is overwritten.
+- **No patient data.** Free text of at most 2,000 characters, no attachment, a warning in the form. The
+  platform admin has no membership, so RLS gives no patient row; the tests check it.
+- **Tests.** `tests/db/support.test.ts` (9), `src/modules/support/support.test.ts`,
+  `tests/e2e/support.spec.ts` (two people at once: open, take, answer, internal note, clinic never sees
+  it, reopen on reply, resolve, close).
+- **Not done.** E-mail or in-app notification to the clinic when the team answers (the clinic sees the
+  answer when it opens the page); the notifications module needs templates and a recipient rule first.
+  Attachments (they would need a storage policy and a scan, and invite patient data). Statistics per
+  category.

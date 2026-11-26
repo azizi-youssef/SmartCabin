@@ -36,6 +36,7 @@ export default async function PlatformLayout({ children }: { children: ReactNode
             { href: '/platform', label: t('nav.clinics'), icon: 'clinics', exact: true },
             { href: '/platform/plans', label: t('nav.plans'), icon: 'plans' },
             { href: '/platform/finance', label: t('nav.finance'), icon: 'revenue' },
+            { href: '/platform/support', label: t('nav.support'), icon: 'support' },
             { href: '/platform/users', label: t('nav.platformUsers'), icon: 'team' },
             { href: '/platform/audit', label: t('nav.audit'), icon: 'audit' },
             { href: '/platform/monitoring', label: t('nav.monitoring'), icon: 'monitoring' },

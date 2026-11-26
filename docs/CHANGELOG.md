@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Nothing has been releas
 
 ## [Unreleased]
 
+### Added — Support center (2026-11-26)
+
+Migration 0042: `support_tickets`, `support_messages` and `support_ticket_events`, closed to every API role and reached only through functions. A clinic's owner or admin (with MFA, also when the clinic is suspended) opens tickets and answers at `/w/<clinic>/support`; platform admins with MFA handle them at `/platform/support`: priorities, assignment, status, internal notes the clinic never sees, and a history of every change. No patient data by rule (limited text, no attachment, a warning). 9 database tests, UI tests and a two-person end-to-end spec. No notification to the clinic yet: [SUPER_ADMIN_CONSOLE.md](SUPER_ADMIN_CONSOLE.md) §6.
+
 ### Added — Subscription payments and refunds (2026-11-26)
 
 Migration 0041: `subscription_payments`, append-only, audited without amounts, readable by the clinic's own `subscription.view` roles; five platform functions (record, refund, search, month and year comparison, revenue by month) for platform admins with MFA; the audit view lists the new entity. New page `/platform/finance` (figures, 12-month bars, list with filters, record and refund dialogs) and `GET /api/platform/payments` (CSV, same filters). 10 database tests, UI tests and an end-to-end spec. PDF export, VAT and invoices to clinics are not done: [SUPER_ADMIN_CONSOLE.md](SUPER_ADMIN_CONSOLE.md) §5.

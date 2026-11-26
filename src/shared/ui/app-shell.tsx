@@ -11,6 +11,7 @@ import {
   ListChecks,
   Menu,
   Activity,
+  LifeBuoy,
   Palette,
   ScrollText,
   ReceiptText,
@@ -49,6 +50,7 @@ const ICONS = {
   subscription: CreditCard,
   plans: CreditCard,
   audit: ScrollText,
+  support: LifeBuoy,
   monitoring: Activity,
 } satisfies Record<string, LucideIcon>;
 
