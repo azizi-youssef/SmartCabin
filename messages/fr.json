@@ -918,6 +918,16 @@
       "copied": "Lien copié",
       "open": "Ouvrir",
       "disabled": "La réservation en ligne est désactivée : la page affiche les coordonnées du cabinet sans créneaux."
+    },
+    "appearance": {
+      "title": "Apparence",
+      "hint": "Vos préférences personnelles sur cet appareil : elles ne changent rien pour le reste de l’équipe.",
+      "theme": "Thème",
+      "themeHint": "Clair ou sombre, appliqué tout de suite.",
+      "light": "Clair",
+      "dark": "Sombre",
+      "language": "Langue",
+      "languageHint": "Langue de l’application pour votre compte sur cet appareil."
     }
   },
   "doctors": {

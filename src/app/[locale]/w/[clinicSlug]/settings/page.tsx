@@ -8,6 +8,7 @@ import { BookingLinkPanel } from '@/modules/portal/ui/booking-link';
 import { DisplayScreens } from '@/modules/reception/ui/display-screens';
 
 import { loadBookingPolicy, loadClinicProfile, loadClosures, loadDpaStatus } from '@/modules/tenancy/queries';
+import { AppearanceSettings } from '@/modules/tenancy/ui/appearance';
 import { BookingPolicyForm, ClinicProfileForm, ClosuresManager, DpaPanel } from '@/modules/tenancy/ui/settings';
 import { can, loadWorkspace } from '@/modules/tenancy/workspace';
 import { siteUrl } from '@/shared/lib/site';
@@ -55,6 +56,9 @@ export default async function SettingsPage({ params }: { params: Promise<{ clini
   return (
     <>
       <PageHeader title={t('settings.title')} description={t('settings.subtitle')} />
+      <Section id="appearance" title={t('settings.appearance.title')} description={t('settings.appearance.hint')}>
+        <AppearanceSettings />
+      </Section>
       {dpa.status === 'ok' && dpa.data ? (
         <Section id="dpa" title={t('settings.dpa.title')}>
           <DpaPanel slug={ws.clinic.slug} status={dpa.data} canAccept={can(ws, 'legal.accept_clinic_dpa')} />
