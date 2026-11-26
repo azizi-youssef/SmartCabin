@@ -57,7 +57,8 @@
     "platformUsers": "Comptes",
     "audit": "Journal d'audit",
     "monitoring": "Supervision",
-    "support": "Support"
+    "support": "Support",
+    "preferences": "Préférences"
   },
   "roles": {
     "clinic_owner": "Propriétaire",
@@ -2117,5 +2118,9 @@
     "sidebar": "Traitement de la demande",
     "handling": "Traitement",
     "details": "Détails"
+  },
+  "preferences": {
+    "title": "Préférences",
+    "subtitle": "Thème et langue de l’application, pour vous et sur cet appareil."
   }
 }

@@ -53,6 +53,8 @@ export default async function WorkspaceLayout({ children, params }: { children: 
     clinicItems.push({ href: `${base}/settings`, label: t('nav.settings'), icon: 'settings' });
   }
   if (clinicItems.length > 0) groups.push({ label: t('nav.clinic'), items: clinicItems });
+  // Personal preferences (theme, language): every role.
+  groups.push({ items: [{ href: `${base}/preferences`, label: t('nav.preferences'), icon: 'preferences' }] });
   if (isPlatformAdmin) {
     groups.push({ label: t('nav.platform'), items: [{ href: '/platform', label: t('nav.clinics'), icon: 'clinics' }] });
   }

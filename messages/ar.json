@@ -57,7 +57,8 @@
     "platformUsers": "الحسابات",
     "audit": "سجل التدقيق",
     "monitoring": "المراقبة",
-    "support": "الدعم"
+    "support": "الدعم",
+    "preferences": "التفضيلات"
   },
   "roles": {
     "clinic_owner": "المالك",
@@ -2117,5 +2118,9 @@
     "sidebar": "معالجة الطلب",
     "handling": "المعالجة",
     "details": "التفاصيل"
+  },
+  "preferences": {
+    "title": "التفضيلات",
+    "subtitle": "سمة التطبيق ولغته، لك أنت وعلى هذا الجهاز."
   }
 }

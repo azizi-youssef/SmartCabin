@@ -12,6 +12,7 @@ import {
   Menu,
   Activity,
   LifeBuoy,
+  SlidersHorizontal,
   Palette,
   ScrollText,
   ReceiptText,
@@ -51,6 +52,7 @@ const ICONS = {
   plans: CreditCard,
   audit: ScrollText,
   support: LifeBuoy,
+  preferences: SlidersHorizontal,
   monitoring: Activity,
 } satisfies Record<string, LucideIcon>;
 
