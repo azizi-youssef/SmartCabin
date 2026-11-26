@@ -176,6 +176,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ clin
   // The full day: the doctor's console for a practitioner-only member, otherwise reception.
   const dayHref = isDoctor ? `${base}/doctor` : `${base}/reception`;
   const canBook = writable && can(ws, 'appointments.book');
+  const canViewPatient = can(ws, 'patients.view');
   // Confirmed, past the check-in grace, never checked in: to settle at reception (MD-09).
   const unresolvedToday = appointments.data.filter(
     (a) => a.status === 'confirmed' && new Date(a.startsAt).getTime() + (grace ?? 15) * 60_000 < now,
@@ -201,7 +202,20 @@ export default async function DashboardPage({ params }: { params: Promise<{ clin
     {
       id: 'patient',
       header: t('columns.patient'),
-      cell: (a) => (a.patient ? <CellStack primary={`${a.patient.firstName} ${a.patient.lastName}`} secondary={a.patient.fileNumber} /> : <span className="text-ink-muted">{t('reception.hiddenPatient')}</span>),
+      cell: (a) => (a.patient ? (
+        <CellStack
+          primary={
+            canViewPatient ? (
+              <Link href={`${base}/patients/${a.patient.id}`} className="focus-ring rounded-sm font-medium text-ink hover:text-accent hover:underline">
+                {`${a.patient.firstName} ${a.patient.lastName}`}
+              </Link>
+            ) : (
+              `${a.patient.firstName} ${a.patient.lastName}`
+            )
+          }
+          secondary={a.patient.fileNumber}
+        />
+      ) : <span className="text-ink-muted">{t('reception.hiddenPatient')}</span>),
     },
     // A doctor sees their own agenda only: their name on every row would say nothing.
     ...(isDoctor ? [] : [{ id: 'doctor', header: t('columns.doctor'), hideBelow: 'md' as const, cell: (a: Row) => doctorNames.get(a.doctorId) ?? '—' }]),

@@ -1,3 +1,4 @@
+import { ChevronsUpDown, ChevronDown, ChevronUp } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
@@ -35,6 +36,11 @@ interface DataTableProps<T> {
   /** Footer (pagination, totals) rendered below the table, inside the frame. */
   footer?: ReactNode;
   className?: string;
+  /**
+   * Called when the user clicks a sortable column header. The column must have `sort` defined.
+   * State is managed by the parent (DataTable is stateless / server-component friendly).
+   */
+  onSort?: (columnId: string, direction: 'ascending' | 'descending') => void;
 }
 
 /**
@@ -51,6 +57,7 @@ export function DataTable<T>({
   toolbar,
   footer,
   className,
+  onSort,
 }: DataTableProps<T>) {
   return (
     <TableFrame className={className} toolbar={toolbar} footer={footer}>
@@ -62,21 +69,41 @@ export function DataTable<T>({
             <caption className="sr-only">{caption}</caption>
             <thead className="sticky top-0 z-10 bg-surface-muted">
               <tr className="border-b border-line">
-                {columns.map((col) => (
-                  <th
-                    key={col.id}
-                    scope="col"
-                    aria-sort={col.sort}
-                    className={cn(
-                      'h-9 whitespace-nowrap px-3 text-caption font-medium text-ink-muted',
-                      alignClass[col.align ?? 'start'],
-                      col.hideBelow && hideClass[col.hideBelow],
-                      col.className,
-                    )}
-                  >
-                    {col.header}
-                  </th>
-                ))}
+                {columns.map((col) => {
+                  const isSortable = col.sort !== undefined && onSort;
+                  const SortIcon =
+                    col.sort === 'ascending' ? ChevronUp
+                    : col.sort === 'descending' ? ChevronDown
+                    : ChevronsUpDown;
+                  const nextDirection: 'ascending' | 'descending' =
+                    col.sort === 'ascending' ? 'descending' : 'ascending';
+                  return (
+                    <th
+                      key={col.id}
+                      scope="col"
+                      aria-sort={col.sort}
+                      className={cn(
+                        'h-9 whitespace-nowrap px-3 text-caption font-medium text-ink-muted',
+                        alignClass[col.align ?? 'start'],
+                        col.hideBelow && hideClass[col.hideBelow],
+                        col.className,
+                      )}
+                    >
+                      {isSortable ? (
+                        <button
+                          type="button"
+                          onClick={() => onSort(col.id, nextDirection)}
+                          className="focus-ring inline-flex items-center gap-1 rounded-sm hover:text-ink"
+                        >
+                          {col.header}
+                          <SortIcon aria-hidden className="size-3 shrink-0" />
+                        </button>
+                      ) : (
+                        col.header
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>

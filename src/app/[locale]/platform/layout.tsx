@@ -9,7 +9,7 @@ import { ErrorState } from '@/shared/ui/states';
 
 import { Brand } from '../_components/brand';
 import { ServiceUnavailablePage } from '../_components/service-unavailable';
-import { AccountMenu, LocaleSwitcher } from '../_components/topbar';
+import { AccountMenu, LocaleSwitcher, ThemeToggle } from '../_components/topbar';
 
 /**
  * Platform administration shell: platform admins with an MFA session only. Every page below
@@ -34,8 +34,20 @@ export default async function PlatformLayout({ children }: { children: ReactNode
           label: t('nav.platform'),
           items: [
             { href: '/platform', label: t('nav.clinics'), icon: 'clinics', exact: true },
+            { href: '/platform/analytics', label: t('nav.analytics'), icon: 'analytics' },
+          ],
+        },
+        {
+          label: t('nav.finance'),
+          items: [
             { href: '/platform/plans', label: t('nav.plans'), icon: 'plans' },
+            { href: '/platform/billing', label: t('nav.billing'), icon: 'billing' },
             { href: '/platform/finance', label: t('nav.finance'), icon: 'revenue' },
+          ],
+        },
+        {
+          label: t('nav.operations'),
+          items: [
             { href: '/platform/support', label: t('nav.support'), icon: 'support' },
             { href: '/platform/users', label: t('nav.platformUsers'), icon: 'team' },
             { href: '/platform/audit', label: t('nav.audit'), icon: 'audit' },
@@ -55,8 +67,9 @@ export default async function PlatformLayout({ children }: { children: ReactNode
       }
       topbar={
         <>
-          <span className="text-body font-semibold text-ink">{t('nav.platform')}</span>
+          <span className="hidden text-body font-semibold text-ink lg:inline">{t('nav.platform')}</span>
           <div className="ms-auto flex items-center gap-1">
+            <ThemeToggle />
             <LocaleSwitcher />
             <AccountMenu identity={identity} roleLabel={t('roles.platform_admin')} />
           </div>

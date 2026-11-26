@@ -142,7 +142,7 @@ export default async function PlatformPlansPage() {
           description={t('platformPlans.kpi.activePlansHint', { retired: plans.data.length - active.length })} />
         <StatCard icon={Building2} label={t('platformPlans.kpi.subscribed')} value={totalSubscribed === null ? '—' : formatNumber(locale, totalSubscribed)}
           description={paying === null ? t('platformPlans.usage.unavailable') : t('platformPlans.kpi.subscribedHint', { count: paying })} href="/platform" />
-        <StatCard icon={Banknote} tone="success" label={t('platform.mrr')} value={summary.status === 'ok' ? formatMoney(locale, summary.data.mrrMad) : '—'}
+        <StatCard icon={Banknote} tone="accent" label={t('platform.mrr')} value={summary.status === 'ok' ? formatMoney(locale, summary.data.mrrMad) : '—'}
           description={t('platformPlans.kpi.mrrHint')} />
       </StatGrid>
       {usage.status !== 'ok' ? <InlineAlert tone="warning">{t('platformPlans.usage.unavailable')}</InlineAlert> : null}

@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 // Locale-aware link: a bare next/link to "/w/…" would go through the locale redirect on every click.
@@ -148,6 +149,8 @@ export function MetricStrip({ metrics, label, dense = false }: { metrics: Metric
                   className="rounded-sm outline-none after:absolute after:inset-0 focus-visible:after:z-10 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
                 >
                   {m.label}
+                  {/* Discreet arrow hinting the cell is clickable */}
+                  <ArrowUpRight aria-hidden className="ms-1 inline size-3 text-accent/50" />
                 </Link>
               </dt>
               {figure}

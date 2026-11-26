@@ -19,13 +19,13 @@ import { CheckInButton, MarkLeftButton } from '@/modules/reception/ui/reception-
 import { QueueLive } from '@/modules/reception/ui/queue-live';
 import { WalkInDialog } from '@/modules/reception/ui/walk-in-dialog';
 import { can, loadWorkspace } from '@/modules/tenancy/workspace';
-import { formatLocalDay, formatTime } from '@/shared/lib/format';
-import { formatPhone } from '@/shared/lib/phone';
+import { formatLocalDay, formatNumber, formatTime } from '@/shared/lib/format';
 import { isLocalDay, today } from '@/shared/lib/time';
 import { Badge } from '@/shared/ui/badge';
 import { CellStack, DataTable, type Column } from '@/shared/ui/data-table';
-import { PageHeader, Section } from '@/shared/ui/layout';
+import { MetricStrip, PageHeader, Section } from '@/shared/ui/layout';
 import { EmptyState, ErrorState } from '@/shared/ui/states';
+import { Tooltip } from '@/shared/ui/tooltip';
 
 import { LoadFailure } from '../_lib/page-state';
 
@@ -83,6 +83,7 @@ export default async function ReceptionPage({
   const canPrioritize = writable && can(ws, 'queue.prioritize');
   const canReorder = writable && can(ws, 'queue.reorder');
   const canCorrect = writable && can(ws, 'appointments.correct_status');
+  const canViewPatient = can(ws, 'patients.view');
   const bookingCatalog =
     catalog.status === 'ok'
       ? {
@@ -147,13 +148,16 @@ export default async function ReceptionPage({
       cell: (a) =>
         a.patient ? (
           <CellStack
-            primary={`${a.patient.firstName} ${a.patient.lastName}`}
-            secondary={
-              <span className="tabular">
-                {a.patient.fileNumber}
-                {a.patient.phone ? <span dir="ltr"> · {formatPhone(a.patient.phone)}</span> : null}
-              </span>
+            primary={
+              canViewPatient ? (
+                <Link href={`/w/${ws.clinic.slug}/patients/${a.patient.id}`} className="focus-ring rounded-sm font-medium text-ink hover:text-accent hover:underline">
+                  {`${a.patient.firstName} ${a.patient.lastName}`}
+                </Link>
+              ) : (
+                `${a.patient.firstName} ${a.patient.lastName}`
+              )
             }
+            secondary={<span className="tabular">{a.patient.fileNumber}</span>}
           />
         ) : (
           <span className="text-ink-subtle">{t('reception.hiddenPatient')}</span>
@@ -165,16 +169,25 @@ export default async function ReceptionPage({
       id: 'status',
       header: t('columns.status'),
       className: 'w-40',
-      cell: (a) => (
-        <span className="flex flex-wrap items-center gap-1">
-          <AppointmentStatusBadge status={a.status} />
-          {entryByAppointment.get(a.id) && a.status === 'checked_in' ? (
-            <Badge tone="accent">{t('reception.ticket', { ticket: entryByAppointment.get(a.id)?.ticketNumber ?? 0 })}</Badge>
-          ) : null}
-          {a.isOverbooked ? <Badge tone="warning">{t('reception.overbooked')}</Badge> : null}
-          {a.source !== 'staff' ? <span className="text-caption text-ink-subtle">{t(`source.${a.source}`)}</span> : null}
-        </span>
-      ),
+      cell: (a) => {
+        const ticket = entryByAppointment.get(a.id);
+        const extra: string[] = [];
+        if (a.isOverbooked) extra.push(t('reception.overbooked'));
+        if (a.source !== 'staff') extra.push(t(`source.${a.source}`));
+        return (
+          <span className="flex flex-wrap items-center gap-1">
+            <AppointmentStatusBadge status={a.status} />
+            {ticket && a.status === 'checked_in' ? (
+              <Badge tone="accent">{t('reception.ticket', { ticket: ticket.ticketNumber })}</Badge>
+            ) : null}
+            {extra.length > 0 ? (
+              <Tooltip content={extra.join(' · ')} side="top">
+                <span className="cursor-help text-caption text-ink-subtle">+{extra.length}</span>
+              </Tooltip>
+            ) : null}
+          </span>
+        );
+      },
     },
     {
       id: 'actions',
@@ -224,10 +237,32 @@ export default async function ReceptionPage({
   const waitingDoctors = activeDoctors.filter((d) => waiting.some((e) => e.doctorId === d.id) && (!doctorFilter || d.id === doctorFilter));
   // MD-09 end-of-day list: confirmed but never checked in, grace period over.
   const unresolved = day <= todayLocal ? unresolvedAppointments(appointments.data, now, grace) : [];
+  const expectedCount = appointments.data.filter((a) => a.status === 'pending' || a.status === 'confirmed').length;
+  const waitingCount = appointments.data.filter((a) => a.status === 'checked_in').length;
+  const inConsultationCount = appointments.data.filter((a) => a.status === 'in_progress').length;
+  const completedCount = appointments.data.filter((a) => a.status === 'completed').length;
 
   return (
     <>
       {header}
+      <MetricStrip
+        dense
+        label={t('reception.metricsLabel')}
+        metrics={[
+          { id: 'expected', label: t('reception.expected'), value: formatNumber(locale, expectedCount), quiet: expectedCount === 0 },
+          { id: 'waiting', label: t('reception.inWaitingRoom'), value: formatNumber(locale, waitingCount), quiet: waitingCount === 0 },
+          { id: 'in-consultation', label: t('reception.inConsultation'), value: formatNumber(locale, inConsultationCount), quiet: inConsultationCount === 0 },
+          { id: 'completed', label: t('reception.completed'), value: formatNumber(locale, completedCount), quiet: completedCount === 0, tone: completedCount > 0 ? 'success' : 'default' },
+          {
+            id: 'unresolved',
+            label: t('reception.toSettle'),
+            value: formatNumber(locale, unresolved.length),
+            quiet: unresolved.length === 0,
+            tone: unresolved.length > 0 ? 'warning' : 'default',
+            href: unresolved.length > 0 ? '#end-of-day' : undefined,
+          },
+        ]}
+      />
       {isToday ? <AutoRefresh seconds={60} /> : null}
       {isToday && queue ? <QueueLive clinicSlug={ws.clinic.slug} /> : null}
       {isToday && queue ? (

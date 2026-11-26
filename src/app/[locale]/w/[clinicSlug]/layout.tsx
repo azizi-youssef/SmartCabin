@@ -12,7 +12,7 @@ import { InlineAlert } from '@/shared/ui/states';
 
 import { Brand } from '../../_components/brand';
 import { ServiceUnavailablePage } from '../../_components/service-unavailable';
-import { AccountMenu, ClinicSwitcher, LocaleSwitcher } from '../../_components/topbar';
+import { AccountMenu, ClinicSwitcher, LocaleSwitcher, ThemeToggle } from '../../_components/topbar';
 
 export default async function WorkspaceLayout({ children, params }: { children: ReactNode; params: Promise<{ clinicSlug: string }> }) {
   const { clinicSlug } = await params;
@@ -34,6 +34,7 @@ export default async function WorkspaceLayout({ children, params }: { children: 
   if (can(ws, 'appointments.book')) operations.items.push({ href: `${base}/reception`, label: t('nav.reception'), icon: 'reception' });
   if (ws.isPractitioner) operations.items.push({ href: `${base}/doctor`, label: t('nav.doctor'), icon: 'doctor' });
   if (can(ws, 'analytics.operational')) operations.items.push({ href: `${base}/analytics`, label: t('nav.analytics'), icon: 'analytics' });
+  if (can(ws, 'notifications.view_log')) operations.items.push({ href: `${base}/notifications`, label: t('nav.notifications'), icon: 'notifications' });
   const groups: NavGroup[] = [operations];
   const financeItems: NavGroup['items'] = [];
   if (can(ws, 'invoices.view')) financeItems.push({ href: `${base}/billing`, label: t('nav.billing'), icon: 'billing' });
@@ -110,6 +111,7 @@ export default async function WorkspaceLayout({ children, params }: { children: 
             <time className="hidden px-2 text-small text-ink-muted md:block" dateTime={new Date().toISOString()}>
               {formatLongDate(locale, new Date(), ws.clinic.timezone)}
             </time>
+            <ThemeToggle />
             <LocaleSwitcher />
             <AccountMenu identity={identity} roleLabel={roleLabel} name={ws.userName} />
           </div>

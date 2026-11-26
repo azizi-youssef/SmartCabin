@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  Bell,
   Building2,
   CalendarClock,
   CalendarDays,
@@ -54,6 +55,7 @@ const ICONS = {
   support: LifeBuoy,
   preferences: SlidersHorizontal,
   monitoring: Activity,
+  notifications: Bell,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIcon = keyof typeof ICONS;
@@ -107,6 +109,12 @@ export function AppShell({ brand, groups, navLabel, topbar, sidebarFooter, banne
   const [openedOn, setOpenedOn] = useState<string | null>(null);
   const open = openedOn === pathname;
   const setOpen = (next: boolean) => setOpenedOn(next ? pathname : null);
+
+  // Derive the active page title from the nav groups — shown in the mobile topbar.
+  const activeLabel = groups
+    .flatMap((g) => g.items)
+    .find((item) => (item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`)))
+    ?.label ?? null;
 
   const rail = (
     <div className="flex h-full flex-col">
@@ -184,6 +192,12 @@ export function AppShell({ brand, groups, navLabel, topbar, sidebarFooter, banne
           >
             <Menu aria-hidden className="size-5" />
           </button>
+          {/* Active page label — mobile breadcrumb, hidden on desktop where the rail shows it */}
+          {activeLabel ? (
+            <span className="flex-1 truncate text-body font-semibold text-ink lg:hidden" aria-hidden>
+              {activeLabel}
+            </span>
+          ) : null}
           {topbar}
         </header>
         {banner}

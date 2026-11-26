@@ -52,6 +52,7 @@
     "billing": "Facturation",
     "revenue": "Recettes",
     "analytics": "Statistiques",
+    "notifications": "Notifications",
     "subscription": "Abonnement",
     "plans": "Formules",
     "platformUsers": "Gestion des utilisateurs",
@@ -322,6 +323,12 @@
   },
   "reception": {
     "title": "Accueil",
+    "metricsLabel": "Indicateurs de la journée à l'accueil",
+    "expected": "Attendus",
+    "inWaitingRoom": "En salle d'attente",
+    "inConsultation": "En consultation",
+    "completed": "Terminés",
+    "toSettle": "À régulariser",
     "filterDoctor": "Médecin",
     "allDoctors": "Tous les médecins",
     "newAppointment": "Nouveau rendez-vous",
@@ -1341,7 +1348,10 @@
       "doctor_delay": "Retard du médecin",
       "turn_approaching": "Tour proche",
       "staff_invitation": "Invitation",
-      "clinic_status_changed": "Statut du cabinet"
+      "clinic_status_changed": "Statut du cabinet",
+      "follow_up_reminder": "Rappel de suivi",
+      "payment_reminder": "Rappel de paiement",
+      "internal_task_reminder": "Rappel interne"
     },
     "channel": {
       "email": "E-mail",
@@ -2225,6 +2235,42 @@
       "accountant": "Comptable"
     }
   },
+  "platformAnalytics": {
+    "title": "Statistiques plateforme",
+    "subtitle": "Revenus récurrents, santé des formules et activité des cliniques.",
+    "kpiLabel": "Indicateurs clés SaaS",
+    "arr": "ARR estimé",
+    "arrHint": "Projection annualisée (MRR × 12)",
+    "arpu": "ARPU",
+    "arpuHint": "Revenu moyen par clinique payante ({count})",
+    "activationRate": "Taux d'activité",
+    "activationHint": "{active} actives sur {total} cliniques",
+    "statusTitle": "Répartition par statut",
+    "statusHint": "Vue d'ensemble des {total} cliniques enregistrées.",
+    "plansTitle": "Performance par formule",
+    "plansHint": "Cliniques abonnées, revenus mensuels et cliniques proches d'un plafond.",
+    "atLimits": "Plafonds atteints",
+    "atLimitsValue": "{doctors} méd. · {staff} éq. · {sms} SMS",
+    "topClinicsTitle": "Cliniques les plus actives (30j)",
+    "topClinicsHint": "Classement par volume de rendez-vous sur les 30 derniers jours.",
+    "emptyPlans": "Aucune formule configurée.",
+    "emptyClinics": "Aucune clinique active."
+  },
+  "platformBilling": {
+    "title": "Abonnements & recouvrement",
+    "subtitle": "Suivi des impayés, fins d'essai et demandes de changement de formule.",
+    "kpiLabel": "Indicateurs de facturation",
+    "pastDueTitle": "Abonnements en retard de paiement",
+    "pastDueHint": "Cliniques à relancer ou régulariser.",
+    "pastDueEmpty": "Aucun abonnement en retard de paiement.",
+    "requestsTitle": "Demandes de changement de formule",
+    "requestsHint": "Demandes ouvertes en attente de traitement.",
+    "requestsEmpty": "Aucune demande ouverte.",
+    "trialsTitle": "Essais se terminant bientôt",
+    "trialsHint": "Cliniques en période d'essai à convertir.",
+    "trialsEmpty": "Aucun essai proche de l'échéance.",
+    "manage": "Gérer"
+  },
   "patientTabs": {
     "label": "Dossier du patient",
     "file": "Dossier",
@@ -2337,5 +2383,69 @@
     "archiveTitle": "Archiver cette ordonnance ?",
     "archiveBody": "Elle reste consultable mais ne peut plus changer.",
     "archived": "Ordonnance archivée"
+  },
+  "notificationDashboard": {
+    "title": "Notifications et rappels",
+    "subtitle": "Suivi des rappels automatiques, journaux d'envoi, règles d'automatisation et modèles de messages.",
+    "last30Days": "30 derniers jours",
+    "kpi": {
+      "total": "Total programmé",
+      "scheduled": "En attente",
+      "delivered": "Envoyés / Remis",
+      "failed": "Échecs",
+      "skipped": "Ignorés"
+    },
+    "channels": {
+      "title": "Répartition par canal",
+      "subtitle": "Volume des messages sur les 30 derniers jours."
+    },
+    "failed": {
+      "title": "Notifications en échec",
+      "subtitle": "Messages nécessitant une attention ou dont les tentatives ont échoué."
+    },
+    "log": {
+      "title": "Journal des notifications",
+      "subtitle": "Historique des envois et rappels programmés.",
+      "empty": "Aucune notification ne correspond à ces filtres.",
+      "filterStatus": "Statut",
+      "filterChannel": "Canal",
+      "allStatuses": "Tous les statuts",
+      "allChannels": "Tous les canaux"
+    },
+    "rules": {
+      "title": "Règles d'automatisation",
+      "subtitle": "Déclencheurs et délais d'envoi configurés pour le cabinet.",
+      "empty": "Aucune règle d'automatisation configurée.",
+      "offsets": "Délais",
+      "activeHours": "Plage horaire",
+      "immediate": "Immédiat",
+      "beforeHours": "{hours} h avant",
+      "beforeMinutes": "{minutes} min avant",
+      "alwaysActive": "Toute la journée",
+      "hoursRange": "{from} h – {to} h",
+      "enabled": "Active",
+      "disabled": "Désactivée",
+      "clinicOverride": "Cabinet",
+      "platformDefault": "Par défaut"
+    },
+    "templates": {
+      "title": "Modèles de messages",
+      "subtitle": "Textes utilisés par canal et par langue (sans données médicales sensibles).",
+      "empty": "Aucun modèle configuré.",
+      "locale": "Langue",
+      "version": "Version",
+      "preview": "Aperçu",
+      "active": "Actif",
+      "inactive": "Inactif"
+    },
+    "columns": {
+      "event": "Événement",
+      "channel": "Canal",
+      "recipient": "Destinataire",
+      "status": "Statut",
+      "scheduledFor": "Prévu le",
+      "attempts": "Tentatives",
+      "scope": "Portée"
+    }
   }
 }

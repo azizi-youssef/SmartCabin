@@ -20,6 +20,66 @@ import { EmptyState, ErrorState } from '@/shared/ui/states';
 
 import { LoadFailure } from '../_lib/page-state';
 
+/** Inline bar chart for a daily KPI series — no external dependencies. */
+function TrendChart({
+  rows,
+  getValue,
+  label,
+  today: todayStr,
+  locale,
+  formatValue,
+}: {
+  rows: KpiRow[];
+  getValue: (r: KpiRow) => number;
+  label: string;
+  today: string;
+  locale: Locale;
+  formatValue: (n: number) => string;
+}) {
+  const values = rows.map(getValue);
+  const max = Math.max(...values, 1);
+  return (
+    <figure className="grid gap-3 rounded-lg border border-line bg-surface px-4 py-3" aria-label={label}>
+      <figcaption className="text-small font-medium text-ink">{label}</figcaption>
+      {/* bars are always left→right regardless of locale direction */}
+      <div dir="ltr" className="flex items-end gap-1" style={{ height: '80px' }}>
+        {rows.map((r, i) => {
+          const val = values[i] ?? 0;
+          const pct = max > 0 ? Math.round((val / max) * 100) : 0;
+          const isToday = r.key === todayStr;
+          return (
+            <div key={r.key} className="relative flex flex-1 flex-col items-center justify-end gap-1">
+              <span className={cn('text-caption tabular', isToday ? 'font-semibold text-ink' : 'text-ink-muted')}>
+                {formatValue(val)}
+              </span>
+              <div className="flex w-full items-end rounded-sm bg-surface-sunken/60" style={{ height: '56px' }}>
+                {pct > 0 ? (
+                  <div
+                    className={cn('w-full rounded-sm transition-all', isToday ? 'bg-accent' : 'bg-nav-active/60')}
+                    style={{ height: `${pct}%` }}
+                  />
+                ) : null}
+              </div>
+              <span
+                aria-hidden
+                className={cn(
+                  'max-w-full truncate text-caption',
+                  isToday ? 'font-semibold text-ink' : 'text-ink-muted',
+                )}
+              >
+                {formatLocalDay(locale, r.key, 'short').slice(0, 3)}
+              </span>
+              <span className="sr-only">
+                {formatLocalDay(locale, r.key, 'long')} : {formatValue(val)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </figure>
+  );
+}
+
 export async function generateMetadata() {
   const t = await getTranslations('analytics');
   return { title: t('title') };
@@ -202,7 +262,38 @@ export default async function AnalyticsPage({
           {byDay ? (
             <Section id="days" title={t('analytics.byDay')}>
               {byDay.status === 'ok'
-                ? <DataTable caption={t('analytics.byDay')} columns={dayColumns} rows={byDay.data} getRowId={(r) => r.key} empty={<EmptyState title={t('analytics.noRows')} />} />
+                ? (
+                  <>
+                    {/* Trend charts — visual complement to the table below */}
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <TrendChart
+                        rows={byDay.data}
+                        getValue={(r) => r.completed}
+                        label={t('analytics.k2')}
+                        today={to}
+                        locale={locale}
+                        formatValue={(n) => formatNumber(locale, n)}
+                      />
+                      <TrendChart
+                        rows={byDay.data}
+                        getValue={(r) => ratio(r.noShow, r.noShowDenominator) ?? 0}
+                        label={t('analytics.k4')}
+                        today={to}
+                        locale={locale}
+                        formatValue={(n) => formatPercent(locale, n)}
+                      />
+                      <TrendChart
+                        rows={byDay.data}
+                        getValue={(r) => ratio(r.bookedMinutes, r.availableMinutes) ?? 0}
+                        label={t('analytics.k6')}
+                        today={to}
+                        locale={locale}
+                        formatValue={(n) => formatPercent(locale, n)}
+                      />
+                    </div>
+                    <DataTable caption={t('analytics.byDay')} columns={dayColumns} rows={byDay.data} getRowId={(r) => r.key} empty={<EmptyState title={t('analytics.noRows')} />} />
+                  </>
+                )
                 : <LoadFailure outcome={byDay} />}
             </Section>
           ) : null}

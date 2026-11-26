@@ -3,6 +3,7 @@ import '@/styles/globals.css';
 import type { Metadata } from 'next';
 import { IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from 'next/font/google';
 import { notFound } from 'next/navigation';
+import { cookies } from 'next/headers';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
@@ -44,8 +45,13 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const t = await getTranslations('common');
   const dir = directionOf(locale);
 
+  // Read the persisted theme choice from the cookie so the server renders
+  // the correct data-theme attribute, eliminating any flash on first load.
+  const cookieStore = await cookies();
+  const theme = cookieStore.get('sc-theme')?.value === 'dark' ? 'dark' : undefined;
+
   return (
-    <html lang={locale} dir={dir} className={`${plex.variable} ${plexArabic.variable}`}>
+    <html lang={locale} dir={dir} className={`${plex.variable} ${plexArabic.variable}`} {...(theme ? { 'data-theme': theme } : {})}>
       <body>
         <a
           href="#main"

@@ -1,8 +1,8 @@
 'use client';
 
-import { Check, ChevronsUpDown, Languages, LogOut, UserRound } from 'lucide-react';
+import { Check, ChevronsUpDown, Languages, LogOut, Moon, Sun, UserRound } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useTransition } from 'react';
+import { useSyncExternalStore, useTransition } from 'react';
 
 import { Link, usePathname } from '@/i18n/navigation';
 import { routing, type Locale } from '@/i18n/routing';
@@ -20,6 +20,37 @@ import {
 
 const LOCALE_NAMES: Record<Locale, string> = { fr: 'Français', ar: 'العربية' };
 
+function subscribeTheme(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  return () => observer.disconnect();
+}
+
+const isDarkTheme = () => document.documentElement.getAttribute('data-theme') === 'dark';
+
+/**
+ * Dark / light mode toggle. Reads the current theme from <html data-theme>,
+ * persists the choice in a cookie (sc-theme) so the server can restore it on
+ * the next load. Falls back to 'light' when no preference is recorded.
+ */
+export function ThemeToggle() {
+  const t = useTranslations('common');
+  // The theme lives on <html data-theme>: an external store, read as such (no state copy to keep in sync).
+  const dark = useSyncExternalStore(subscribeTheme, isDarkTheme, () => false);
+
+  const toggle = () => {
+    const next = dark ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next === 'dark' ? 'dark' : '');
+    document.cookie = `sc-theme=${next};path=/;max-age=31536000;samesite=lax`;
+  };
+
+  return (
+    <Button variant="ghost" size="sm" onClick={toggle} aria-label={dark ? t('lightMode') : t('darkMode')}>
+      {dark ? <Sun aria-hidden className="size-4" /> : <Moon aria-hidden className="size-4" />}
+    </Button>
+  );
+}
+
 /** Language switch: same page in the other language; the choice persists (cookie). */
 export function LocaleSwitcher() {
   const locale = useLocale() as Locale;
@@ -28,7 +59,7 @@ export function LocaleSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm">
+        <Button variant="ghost" size="sm" className="hidden sm:inline-flex">
           <Languages aria-hidden />
           <span className="sr-only">{t('language')}</span>
           <span className="hidden sm:inline">{LOCALE_NAMES[locale]}</span>
@@ -91,6 +122,7 @@ export function ClinicSwitcher({ current, clinics, statusLabel }: { current: Cli
 export function AccountMenu({ identity, roleLabel, name }: { identity: string; roleLabel?: string; name?: string | null }) {
   const t = useTranslations();
   const locale = useLocale();
+  const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   // The accessible name is built from text, so it always contains what is on screen (an aria-label that
   // differed from the visible name would fail WCAG 2.5.3): "Menu du compte", then the name and role
@@ -118,6 +150,18 @@ export function AccountMenu({ identity, roleLabel, name }: { identity: string; r
           {roleLabel ? <span className="text-caption text-ink-muted">{roleLabel}</span> : null}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {/* Language entries — only shown on small screens where LocaleSwitcher is hidden */}
+        <div className="sm:hidden">
+          {routing.locales.map((l) => (
+            <DropdownMenuItem key={l} asChild>
+              <Link href={pathname} locale={l} lang={l} hrefLang={l}>
+                <Check aria-hidden className={cn(l === locale ? 'opacity-100' : 'opacity-0')} />
+                {LOCALE_NAMES[l as Locale]}
+              </Link>
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+        </div>
         <DropdownMenuItem
           disabled={pending}
           onSelect={(event) => {

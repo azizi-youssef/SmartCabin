@@ -52,6 +52,7 @@
     "billing": "الفوترة",
     "revenue": "المداخيل",
     "analytics": "الإحصائيات",
+    "notifications": "الإشعارات",
     "subscription": "الاشتراك",
     "plans": "الباقات",
     "platformUsers": "إدارة المستخدمين",
@@ -322,6 +323,12 @@
   },
   "reception": {
     "title": "الاستقبال",
+    "metricsLabel": "مؤشرات اليوم في الاستقبال",
+    "expected": "منتظرون",
+    "inWaitingRoom": "في قاعة الانتظار",
+    "inConsultation": "في الاستشارة",
+    "completed": "مكتملة",
+    "toSettle": "للتسوية",
     "filterDoctor": "الطبيب",
     "allDoctors": "جميع الأطباء",
     "newAppointment": "موعد جديد",
@@ -1341,7 +1348,10 @@
       "doctor_delay": "تأخر الطبيب",
       "turn_approaching": "اقتراب الدور",
       "staff_invitation": "دعوة",
-      "clinic_status_changed": "حالة العيادة"
+      "clinic_status_changed": "حالة العيادة",
+      "follow_up_reminder": "تذكير بالمتابعة",
+      "payment_reminder": "تذكير بالأداء",
+      "internal_task_reminder": "تذكير داخلي"
     },
     "channel": {
       "email": "البريد الإلكتروني",
@@ -2225,6 +2235,42 @@
       "accountant": "المحاسب"
     }
   },
+  "platformAnalytics": {
+    "title": "إحصائيات المنصة",
+    "subtitle": "الإيرادات المتكررة وأداء الباقات ونشاط العيادات.",
+    "kpiLabel": "مؤشرات الأداء الرئيسية",
+    "arr": "الإيراد السنوي المتكرر (ARR)",
+    "arrHint": "التقدير السنوي (MRR × 12)",
+    "arpu": "متوسط الإيراد لكل عيادة",
+    "arpuHint": "متوسط الدخل من {count} عيادة مدفوعة",
+    "activationRate": "نسبة النشاط",
+    "activationHint": "{active} عيادة نشطة من أصل {total}",
+    "statusTitle": "توزيع العيادات حسب الحالة",
+    "statusHint": "نظرة شاملة على {total} عيادة مسجلة.",
+    "plansTitle": "الأداء حسب الباقة",
+    "plansHint": "العيادات المشتركة والإيراد الشهري والعيادات عند الحد الأقصى.",
+    "atLimits": "حدود مستوفاة",
+    "atLimitsValue": "{doctors} أطباء · {staff} فريق · {sms} رسائل",
+    "topClinicsTitle": "العيادات الأكثر نشاطاً (30 يوماً)",
+    "topClinicsHint": "الترتيب حسب حجم المواعيد خلال آخر 30 يوماً.",
+    "emptyPlans": "لا توجد باقات مهيأة.",
+    "emptyClinics": "لا توجد عيادات نشطة."
+  },
+  "platformBilling": {
+    "title": "الاشتراكات والتحصيل",
+    "subtitle": "متابعة المتأخرات ونهاية الفترات التجريبية وطلبات تغيير الباقة.",
+    "kpiLabel": "مؤشرات الفوترة",
+    "pastDueTitle": "اشتراكات متأخرة الدفع",
+    "pastDueHint": "عيادات تحتاج إلى متابعة أو تسوية.",
+    "pastDueEmpty": "لا توجد اشتراكات متأخرة الدفع.",
+    "requestsTitle": "طلبات تغيير الباقة",
+    "requestsHint": "طلبات مفتوحة في انتظار المعالجة.",
+    "requestsEmpty": "لا توجد طلبات مفتوحة.",
+    "trialsTitle": "فترات تجريبية قريبة من الانتهاء",
+    "trialsHint": "عيادات في فترة تجريبية جاهزة للتحويل.",
+    "trialsEmpty": "لا توجد فترات تجريبية قريبة من الانتهاء.",
+    "manage": "إدارة"
+  },
   "patientTabs": {
     "label": "ملف المريض",
     "file": "الملف",
@@ -2337,5 +2383,69 @@
     "archiveTitle": "أرشفة هذه الوصفة؟",
     "archiveBody": "تبقى قابلة للاطلاع لكنها لا تتغير بعد الآن.",
     "archived": "تمت أرشفة الوصفة"
+  },
+  "notificationDashboard": {
+    "title": "الإشعارات والتذكيرات",
+    "subtitle": "متابعة التذكيرات التلقائية وسجل الإرسال وقواعد الأتمتة ونماذج الرسائل.",
+    "last30Days": "آخر 30 يوماً",
+    "kpi": {
+      "total": "إجمالي المبرمج",
+      "scheduled": "في الانتظار",
+      "delivered": "أُرسلت / وصلت",
+      "failed": "فشلت",
+      "skipped": "تم تجاوزها"
+    },
+    "channels": {
+      "title": "التوزيع حسب القناة",
+      "subtitle": "حجم الرسائل خلال آخر 30 يوماً."
+    },
+    "failed": {
+      "title": "إشعارات فاشلة",
+      "subtitle": "رسائل تتطلب المتابعة أو فشلت محاولات إرسالها."
+    },
+    "log": {
+      "title": "سجل الإشعارات",
+      "subtitle": "تاريخ الإرسال والتذكيرات المبرمجة.",
+      "empty": "لا توجد إشعارات مطابقة لهذه الفلاتر.",
+      "filterStatus": "الحالة",
+      "filterChannel": "القناة",
+      "allStatuses": "جميع الحالات",
+      "allChannels": "جميع القنوات"
+    },
+    "rules": {
+      "title": "قواعد الأتمتة",
+      "subtitle": "المحفزات ومواعيد الإرسال المبرمجة للعيادة.",
+      "empty": "لا توجد قواعد أتمتة مبرمجة.",
+      "offsets": "المهل",
+      "activeHours": "ساعات النشاط",
+      "immediate": "فوري",
+      "beforeHours": "قبل {hours} س",
+      "beforeMinutes": "قبل {minutes} د",
+      "alwaysActive": "طوال اليوم",
+      "hoursRange": "{from}:00 – {to}:00",
+      "enabled": "مفعّلة",
+      "disabled": "معطّلة",
+      "clinicOverride": "العيادة",
+      "platformDefault": "افتراضي"
+    },
+    "templates": {
+      "title": "نماذج الرسائل",
+      "subtitle": "النصوص المعتمدة حسب القناة واللغة (دون بيانات طبية حساسة).",
+      "empty": "لا توجد نماذج مبرمجة.",
+      "locale": "اللغة",
+      "version": "النسخة",
+      "preview": "معاينة",
+      "active": "نشط",
+      "inactive": "غير نشط"
+    },
+    "columns": {
+      "event": "الحدث",
+      "channel": "القناة",
+      "recipient": "المستلم",
+      "status": "الحالة",
+      "scheduledFor": "مبرمج في",
+      "attempts": "المحاولات",
+      "scope": "النطاق"
+    }
   }
 }

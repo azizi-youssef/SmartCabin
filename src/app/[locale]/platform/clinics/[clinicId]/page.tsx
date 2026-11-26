@@ -25,6 +25,7 @@ export async function generateMetadata() {
 }
 
 const CLINIC_TONE: Record<ClinicStatus, BadgeTone> = { pending_approval: 'warning', active: 'success', suspended: 'danger', closed: 'neutral' };
+const OPERATION_TONE: Record<ClinicHistoryEntry['operation'], BadgeTone> = { insert: 'success', update: 'info', delete: 'danger' };
 
 /** "YYYY-MM-DD" of the last included day of a period that ends at the given instant. */
 function lastDay(iso: string | null, timeZone: string): string {
@@ -176,18 +177,37 @@ export default async function PlatformClinicPage({ params, searchParams }: {
             <DetailList items={subscriptionDetails} />
             <div className="grid gap-2 border-t border-line pt-3">
               <h3 className="text-small font-medium text-ink">{t('platformClinic.usageTitle')}</h3>
-              <dl className="grid gap-1.5">
-                {usage.map((u) => (
-                  <div key={u.id} className="flex items-baseline justify-between gap-3 text-small">
-                    <dt className="text-ink-muted">{u.label}</dt>
-                    <dd className={cn('tabular', u.over ? 'font-medium text-danger' : 'text-ink')}>
-                      {u.limit === null
-                        ? `${formatNumber(locale, u.used)} · ${t('platformClinic.unlimited')}`
-                        : `${formatNumber(locale, u.used)} / ${formatNumber(locale, u.limit)}`}
-                      {u.over ? <span className="ms-1">({t('platformClinic.overLimit')})</span> : null}
-                    </dd>
-                  </div>
-                ))}
+              <dl className="grid gap-3">
+                {usage.map((u) => {
+                  const pct = u.limit !== null && u.limit > 0 ? Math.min(100, Math.round((u.used / u.limit) * 100)) : u.over ? 100 : 0;
+                  const nearLimit = u.limit !== null && !u.over && pct >= 80;
+                  const barTone = u.over || pct >= 100 ? 'bg-danger' : nearLimit ? 'bg-warning' : 'bg-accent';
+                  return (
+                    <div key={u.id} className="grid gap-1.5">
+                      <div className="flex items-baseline justify-between gap-3 text-small">
+                        <dt className="text-ink-muted">{u.label}</dt>
+                        <dd className={cn('tabular', u.over ? 'font-medium text-danger' : nearLimit ? 'font-medium text-warning' : 'text-ink')}>
+                          {u.limit === null
+                            ? `${formatNumber(locale, u.used)} · ${t('platformClinic.unlimited')}`
+                            : `${formatNumber(locale, u.used)} / ${formatNumber(locale, u.limit)}`}
+                          {u.over ? <span className="ms-1">({t('platformClinic.overLimit')})</span> : null}
+                        </dd>
+                      </div>
+                      {u.limit !== null ? (
+                        <div
+                          role="progressbar"
+                          aria-label={u.label}
+                          aria-valuenow={u.used}
+                          aria-valuemin={0}
+                          aria-valuemax={u.limit}
+                          className="h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken"
+                        >
+                          <div className={cn('h-full rounded-full transition-all', barTone)} style={{ width: `${pct}%` }} />
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </dl>
             </div>
           </div>
@@ -208,7 +228,7 @@ export default async function PlatformClinicPage({ params, searchParams }: {
               trialEndsOn: lastDay(sub?.trialEndsAt ?? null, tz),
             }}
           />
-          <div className="grid content-start gap-2 lg:border-s lg:border-line lg:ps-6">
+          <div className="grid content-start gap-2 rounded-lg border border-line bg-surface-muted p-4">
             <h3 className="text-heading text-ink">{t('platformClinic.payment')}</h3>
             <p className="text-small text-ink-muted">{t('platformClinic.paymentHint')}</p>
             <MarkPaidForm clinicId={c.id} defaultUntil={addDays(lastDay(sub?.periodEnd ?? null, tz) || todayLocal, 30)} />
@@ -259,8 +279,10 @@ export default async function PlatformClinicPage({ params, searchParams }: {
               {history.data.map((h, i) => (
                 <li key={`${h.occurredAt}-${i}`} className="grid gap-1 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,12rem)] sm:items-baseline sm:gap-4">
                   <time dateTime={h.occurredAt} className="tabular text-small text-ink-muted">{formatDateTime(locale, h.occurredAt, tz)}</time>
-                  <span className="grid min-w-0 gap-0.5">
-                    <span className="text-body text-ink">{t(`platformClinic.operation.${h.operation}`, { entity: t(`platformClinic.entity.${h.entity}`) })}</span>
+                  <span className="grid min-w-0 gap-1">
+                    <Badge tone={OPERATION_TONE[h.operation]} dot className="w-fit">
+                      {t(`platformClinic.operation.${h.operation}`, { entity: t(`platformClinic.entity.${h.entity}`) })}
+                    </Badge>
                     {h.changedFields.length > 0 ? (
                       <span className="text-caption text-ink-subtle" dir="ltr">{t('platformClinic.fields', { fields: h.changedFields.join(', ') })}</span>
                     ) : null}

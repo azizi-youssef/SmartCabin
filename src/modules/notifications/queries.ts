@@ -9,6 +9,7 @@ import { getSupabase } from '@/shared/lib/supabase/server';
 export const NOTIFICATION_EVENTS = [
   'booking_received', 'appointment_confirmation', 'appointment_reminder', 'appointment_rescheduled',
   'appointment_cancellation', 'doctor_delay', 'turn_approaching', 'staff_invitation', 'clinic_status_changed',
+  'follow_up_reminder', 'payment_reminder', 'internal_task_reminder',
 ] as const;
 export const NOTIFICATION_CHANNELS = ['email', 'sms', 'whatsapp', 'push'] as const;
 export const NOTIFICATION_STATUSES = ['scheduled', 'processing', 'sent', 'delivered', 'failed', 'cancelled', 'skipped'] as const;

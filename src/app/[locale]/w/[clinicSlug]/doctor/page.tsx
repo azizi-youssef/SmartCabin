@@ -81,6 +81,11 @@ export default async function DoctorPage({
   const now = new Date();
   const remaining = rows.filter((a) => (ACTIVE_STATUSES as readonly string[]).includes(a.status) && new Date(a.endsAt) > now);
   const nextUp = day === todayLocal ? remaining[0] : undefined;
+  const plannedCount = rows.filter((a) => a.status !== 'cancelled').length;
+  const completedCount = rows.filter((a) => a.status === 'completed').length;
+  const absentCount = rows.filter((a) => a.status === 'no_show').length;
+  const completionPct = plannedCount > 0 ? Math.min(100, Math.round((completedCount / plannedCount) * 100)) : 0;
+  const canViewPatient = can(ws, 'patients.view');
   const canAct = can(ws, 'appointments.cancel') && ws.clinic.status !== 'suspended';
   const writable = ws.clinic.status !== 'suspended';
   const abilities = {
@@ -124,10 +129,32 @@ export default async function DoctorPage({
       <MetricStrip
         label={t('doctor.metricsLabel')}
         metrics={[
-          { id: 'planned', label: t('doctor.planned'), value: formatNumber(locale, rows.filter((a) => a.status !== 'cancelled').length) },
+          { id: 'planned', label: t('doctor.planned'), value: formatNumber(locale, plannedCount) },
           { id: 'remaining', label: t('doctor.remaining'), value: formatNumber(locale, remaining.length) },
-          { id: 'completed', label: t('doctor.completed'), value: formatNumber(locale, rows.filter((a) => a.status === 'completed').length), tone: 'success' },
-          { id: 'absent', label: t('doctor.absent'), value: formatNumber(locale, rows.filter((a) => a.status === 'no_show').length) },
+          {
+            id: 'completed',
+            label: t('doctor.completed'),
+            value: formatNumber(locale, completedCount),
+            tone: 'success',
+            extra: plannedCount > 0 ? (
+              <div
+                role="progressbar"
+                aria-label={t('doctor.completed')}
+                aria-valuenow={completedCount}
+                aria-valuemin={0}
+                aria-valuemax={plannedCount}
+                className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken"
+              >
+                <div className="h-full rounded-full bg-success transition-all" style={{ width: `${completionPct}%` }} />
+              </div>
+            ) : undefined,
+          },
+          {
+            id: 'absent',
+            label: t('doctor.absent'),
+            value: formatNumber(locale, absentCount),
+            tone: absentCount > 0 ? 'warning' : 'default',
+          },
         ]}
       />
 
@@ -144,14 +171,29 @@ export default async function DoctorPage({
         <Section id="next" title={t('doctor.nextTitle')}>
           {nextUp ? (
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-accent-line bg-accent-soft px-4 py-3">
-              <time dateTime={nextUp.startsAt} className="flex items-center gap-2 text-title tabular text-ink">
+              <Link
+                href={`/w/${ws.clinic.slug}/appointments/${nextUp.id}`}
+                className="focus-ring flex items-center gap-2 rounded-sm text-title tabular text-ink hover:text-accent"
+              >
                 <Clock3 aria-hidden className="size-5 text-accent" />
-                {formatTime(locale, nextUp.startsAt, tz)}
-              </time>
+                <time dateTime={nextUp.startsAt}>{formatTime(locale, nextUp.startsAt, tz)}</time>
+              </Link>
               <div className="grid min-w-0 flex-1 leading-tight">
-                <span className="truncate text-heading text-ink">
-                  {nextUp.patient ? `${nextUp.patient.firstName} ${nextUp.patient.lastName}` : t('reception.hiddenPatient')}
-                </span>
+                {nextUp.patient && canViewPatient ? (
+                  <Link
+                    href={`/w/${ws.clinic.slug}/patients/${nextUp.patient.id}`}
+                    className="focus-ring w-fit max-w-full truncate rounded-sm text-heading text-ink hover:text-accent hover:underline"
+                  >
+                    {`${nextUp.patient.firstName} ${nextUp.patient.lastName}`}
+                  </Link>
+                ) : (
+                  <Link
+                    href={`/w/${ws.clinic.slug}/appointments/${nextUp.id}`}
+                    className="focus-ring w-fit max-w-full truncate rounded-sm text-heading text-ink hover:text-accent hover:underline"
+                  >
+                    {nextUp.patient ? `${nextUp.patient.firstName} ${nextUp.patient.lastName}` : t('reception.hiddenPatient')}
+                  </Link>
+                )}
                 <span className="truncate text-small text-ink-muted">
                   {services.get(nextUp.serviceId)}
                   {nextUp.patient ? ` · ${t('doctor.patientFile', { fileNumber: nextUp.patient.fileNumber })}` : ''}
@@ -187,7 +229,19 @@ export default async function DoctorPage({
                     <time dateTime={a.endsAt} className="text-small text-ink-subtle">{formatTime(locale, a.endsAt, tz)}</time>
                   </span>
                   <span className="grid min-w-0 leading-tight">
-                    <span className={cn('truncate font-medium', muted ? 'text-ink-muted line-through decoration-ink-subtle' : 'text-ink')}>{name}</span>
+                    {a.patient && canViewPatient ? (
+                      <Link
+                        href={`/w/${ws.clinic.slug}/patients/${a.patient.id}`}
+                        className={cn(
+                          'focus-ring w-fit max-w-full truncate rounded-sm font-medium hover:underline',
+                          muted ? 'text-ink-muted line-through decoration-ink-subtle' : 'text-ink hover:text-accent',
+                        )}
+                      >
+                        {name}
+                      </Link>
+                    ) : (
+                      <span className={cn('truncate font-medium', muted ? 'text-ink-muted line-through decoration-ink-subtle' : 'text-ink')}>{name}</span>
+                    )}
                     <span className="truncate text-small text-ink-muted">{services.get(a.serviceId)}</span>
                   </span>
                   <span className="flex items-center gap-2">

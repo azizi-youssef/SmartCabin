@@ -229,6 +229,52 @@
   }
 }
 
+/* =============================================================================
+   Dark theme — redefines only the semantic tokens; components are untouched.
+   Applied when <html data-theme="dark"> is set (user toggle, stored in cookie).
+   ============================================================================= */
+
+[data-theme="dark"] {
+  --sc-canvas: #0f1923;
+  --sc-surface: #141c24;
+  --sc-surface-muted: #1a2535;
+  --sc-surface-sunken: #0b1b2b;
+  --sc-line: #1f3a50;
+  --sc-line-strong: #234c68;
+
+  --sc-ink: #f0f4f8;
+  --sc-ink-muted: #94aab8;
+  --sc-ink-subtle: #687684;
+  --sc-ink-inverse: #0b1b2b;
+
+  /* Primary button stays navy — readable on dark surface */
+  --sc-primary: var(--sc-navy-700);
+  --sc-primary-hover: var(--sc-navy-600);
+  --sc-primary-fg: var(--sc-neutral-0);
+
+  /* Accent (teal) stays identical */
+  --sc-accent: var(--sc-teal-500);
+  --sc-accent-hover: var(--sc-teal-600);
+  --sc-accent-soft: #0d2926;
+  --sc-accent-line: var(--sc-teal-700);
+
+  /* Status tones — slightly lifted backgrounds for dark */
+  --sc-success-bg: #0d2318;
+  --sc-warning-bg: #261900;
+  --sc-danger-bg: #2a0a0d;
+  --sc-info-bg: #0a1f33;
+  --sc-neutral-status-bg: #1a2535;
+
+  --sc-overlay: rgb(0 8 16 / 0.65);
+
+  /* Shadows need more contrast on dark backgrounds */
+  --sc-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.25);
+  --sc-shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 1px 2px -1px rgb(0 0 0 / 0.3);
+  --sc-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.25);
+  --sc-shadow-popover: 0 10px 28px -12px rgb(0 0 0 / 0.5), 0 2px 6px -2px rgb(0 0 0 / 0.3);
+  --sc-shadow-dialog: 0 24px 64px -24px rgb(0 0 0 / 0.6), 0 4px 12px -4px rgb(0 0 0 / 0.3);
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
