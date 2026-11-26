@@ -145,7 +145,14 @@ assignee changes, who and when: the resolution history). All access is by functi
 - **Tests.** `tests/db/support.test.ts` (9), `src/modules/support/support.test.ts`,
   `tests/e2e/support.spec.ts` (two people at once: open, take, answer, internal note, clinic never sees
   it, reopen on reply, resolve, close).
-- **Not done.** E-mail or in-app notification to the clinic when the team answers (the clinic sees the
-  answer when it opens the page); the notifications module needs templates and a recipient rule first.
-  Attachments (they would need a storage policy and a scan, and invite patient data). Statistics per
-  category.
+- **Notification of answers (0043-0044).** A public answer from the team plans one e-mail to the person who
+  opened the ticket, through the existing notification pipeline (event `support_reply`, fr/ar templates, the
+  signed worker, retries, attempt log). Only while that person is still an active owner or admin of a clinic
+  that is not closed (the worker checks again right before sending: otherwise `skipped`/`stale`), also for a
+  suspended clinic. At most one e-mail per ticket and recipient every 15 minutes. An internal note and the
+  clinic's own messages send nothing. **The e-mail carries neither the subject nor any text of the ticket or
+  of the answer**: it says an answer is waiting and to read it on the Support page after signing in (MFA).
+  Nothing about a ticket leaves the application by e-mail. Tests: `tests/db/support-notifications.test.ts` (7).
+- **Not done.** A notification to the platform when a clinic writes (the queue and its figures are the signal
+  for now); attachments (they would need a storage policy and a scan, and invite patient data); statistics
+  per category.

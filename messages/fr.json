@@ -1992,7 +1992,7 @@
   },
   "support": {
     "title": "Support",
-    "subtitle": "Écrivez à l’équipe SmartCabin et suivez vos demandes. Disponible même si la clinique est suspendue.",
+    "subtitle": "Écrivez à l’équipe SmartCabin et suivez vos demandes. Vous êtes prévenu par e-mail à chaque réponse. Disponible même si la clinique est suspendue.",
     "newTicket": "Nouvelle demande",
     "newTicketHint": "Décrivez votre question ou votre problème. L’équipe SmartCabin vous répond ici.",
     "opened": "Demande envoyée",

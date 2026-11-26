@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Nothing has been releas
 
 ## [Unreleased]
 
+### Added — E-mail to the clinic when the team answers a support ticket (2026-11-26)
+
+Migrations 0043 (event value) and 0044: a public answer plans one e-mail to the person who opened the ticket, through the existing pipeline and signed worker (fr/ar templates), at most one per ticket every 15 minutes, none for an internal note, skipped as stale if the person left or the clinic closed. The e-mail contains no text of the ticket. `jobs_claim_notifications` is replaced (0037 body, two changes). 7 database tests. [SUPER_ADMIN_CONSOLE.md](SUPER_ADMIN_CONSOLE.md) §6.
+
 ### Added — Support center (2026-11-26)
 
 Migration 0042: `support_tickets`, `support_messages` and `support_ticket_events`, closed to every API role and reached only through functions. A clinic's owner or admin (with MFA, also when the clinic is suspended) opens tickets and answers at `/w/<clinic>/support`; platform admins with MFA handle them at `/platform/support`: priorities, assignment, status, internal notes the clinic never sees, and a history of every change. No patient data by rule (limited text, no attachment, a warning). 9 database tests, UI tests and a two-person end-to-end spec. No notification to the clinic yet: [SUPER_ADMIN_CONSOLE.md](SUPER_ADMIN_CONSOLE.md) §6.
