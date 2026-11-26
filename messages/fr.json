@@ -51,7 +51,10 @@
     "revenue": "Recettes",
     "analytics": "Statistiques",
     "subscription": "Abonnement",
-    "plans": "Formules"
+    "plans": "Formules",
+    "platformUsers": "Comptes",
+    "audit": "Journal d'audit",
+    "monitoring": "Supervision"
   },
   "roles": {
     "clinic_owner": "Propriétaire",
@@ -287,7 +290,7 @@
       "inConsultation": "En consultation",
       "delay": "retard annoncé : {minutes} min",
       "empty": "Aucune journée de consultation n'est encore ouverte aujourd'hui.",
-    "emptyAction": "Ouvrir la journée de consultation"
+      "emptyAction": "Ouvrir la journée de consultation"
     },
     "week": {
       "title": "7 derniers jours",
@@ -658,6 +661,23 @@
       "subscription": "Gérer l'abonnement",
       "history": "Historique d'activité",
       "statusGroup": "Statut du compte"
+    },
+    "kpis": {
+      "label": "Croissance et revenus",
+      "arr": "Revenu annuel (ARR)",
+      "arrHint": "12 × le revenu mensuel récurrent",
+      "activeSubscriptions": "Abonnements actifs",
+      "activeSubscriptionsHint": "Cliniques actives avec un abonnement actif",
+      "churn": "Résiliations (30 j)",
+      "churnHint": "{churned} sur {base} abonnements payants",
+      "conversion": "Conversion des essais",
+      "conversionHint": "{converted} sur {cohort} essais terminés (90 j)",
+      "noBase": "Pas encore de base de calcul",
+      "registrations": "Nouvelles inscriptions",
+      "registrationsHint": "30 derniers jours · {previous} les 30 jours d’avant",
+      "registrationsTrend": "30 derniers jours · {percent} (avant : {previous})",
+      "users": "Comptes du personnel",
+      "usersHint": "Membres actifs de cliniques et administrateurs"
     }
   },
   "designSystem": {
@@ -1825,5 +1845,74 @@
       "hoursNote": "Horaires habituels de la période en cours, hors congés et jours de fermeture : les créneaux ci-dessus font foi.",
       "note": "Informations publiées par le cabinet. Aucune information médicale n'est demandée pour réserver."
     }
+  },
+  "platformUsers": {
+    "title": "Comptes du personnel",
+    "subtitle": "Comptes qui accèdent à une clinique ou à la plateforme. Les rôles et les suspensions sont gérés par le gérant de chaque clinique ; aucun compte patient n’apparaît ici.",
+    "listTitle": "Comptes",
+    "searchLabel": "Rechercher un compte",
+    "searchPlaceholder": "Nom ou e-mail",
+    "role": "Rôle",
+    "anyRole": "Tous les rôles",
+    "account": "Compte",
+    "noName": "Sans nom",
+    "roles": "Rôles",
+    "clinics": "Cliniques",
+    "lastSignIn": "Dernière connexion",
+    "never": "Jamais",
+    "empty": "Aucun compte.",
+    "results": "{count, plural, =0 {Aucun compte} one {# compte} other {# comptes}}",
+    "status": {
+      "active": "Actif",
+      "suspended": "Suspendu",
+      "inactive": "Inactif"
+    }
+  },
+  "platformAudit": {
+    "title": "Journal d'audit",
+    "subtitle": "Qui a fait quoi, sur quelle ressource d’organisation et quand. Lecture seule : le journal ne peut être ni modifié ni effacé. Noms des champs uniquement, jamais les valeurs ; aucune donnée patient.",
+    "listTitle": "Événements",
+    "filtersLabel": "Filtrer le journal",
+    "actor": "Auteur",
+    "anyActor": "Tous les auteurs",
+    "actors": {
+      "platform_admin": "Administrateur plateforme",
+      "user": "Personnel de clinique",
+      "system": "Système",
+      "patient": "Patient"
+    },
+    "resource": "Ressource",
+    "anyResource": "Toutes les ressources",
+    "action": "Action",
+    "requestId": "Requête",
+    "unnamed": "Non renseigné",
+    "empty": "Aucun événement.",
+    "results": "{count, plural, =0 {Aucun événement} one {# événement} other {# événements}}"
+  },
+  "platformMonitoring": {
+    "title": "Supervision",
+    "subtitle": "État de la base de données et de l’envoi des messages. Des compteurs uniquement : ni journal, ni secret, ni donnée patient.",
+    "healthy": "Aucune anomalie détectée.",
+    "attention": "Des messages sont en échec ou en retard.",
+    "checkedAt": "vérifié le {time}",
+    "databaseTitle": "Base de données et connexions",
+    "dbSize": "Taille de la base",
+    "dbSizeHint": "Espace occupé sur le serveur",
+    "mb": "Mo",
+    "connections": "Connexions",
+    "connectionsHint": "Sessions ouvertes sur la base",
+    "signIns": "Connexions (24 h)",
+    "signInsHint": "Comptes connectés au cours des dernières 24 h",
+    "workerTitle": "Envoi des messages",
+    "sent": "Envoyés (24 h)",
+    "lastSent": "Dernier envoi le {time}",
+    "neverSent": "Aucun envoi pour le moment",
+    "failed": "En échec (24 h)",
+    "failedHint": "Définitivement non envoyés",
+    "late": "En retard",
+    "lateHint": "Le plus ancien attend depuis {minutes} min",
+    "lateNone": "Rien ne dépasse 15 minutes",
+    "retrying": "Nouvelle tentative",
+    "retryingHint": "Échec d’un essai, prochain essai planifié"
   }
 }

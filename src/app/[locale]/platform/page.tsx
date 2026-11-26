@@ -1,6 +1,6 @@
 import {
-  ArrowDown, ArrowUp, ArrowUpDown, Banknote, Building2, ChevronLeft, ChevronRight, CircleAlert, Hourglass, Mail, Phone, Repeat2, Search,
-  TimerReset,
+  ArrowDown, ArrowUp, ArrowUpDown, Banknote, Building2, ChevronLeft, ChevronRight, CircleAlert, Hourglass, Landmark, Mail, Phone, Repeat2,
+  Search, TimerReset, TrendingDown, UserPlus, Users, UserCheck,
 } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
@@ -9,6 +9,9 @@ import { Link } from '@/i18n/navigation';
 import { DEFAULT_TIME_ZONE, type Locale } from '@/i18n/routing';
 import { loadPlatformPlans } from '@/modules/platform';
 import { loadPlatformSummary, searchPlatformClinics, type PlatformClinicRow } from '@/modules/platform/admin';
+import { arrOf, churnRate, registrationTrend, trialConversionRate } from '@/modules/platform/kpis';
+import { loadPlatformKpis } from '@/modules/platform/overview';
+import type { PlatformKpiCounts } from '@/modules/platform/kpis';
 import {
   activeFilterCount, ATTENTIONS, CLINIC_SORTS, CLINIC_STATUS_VALUES, daysLeft, daysSince, NO_FILTERS, nextSort, pageRange,
   parsePlatformFilters, platformHref, platformPageCount, type Attention, type ClinicSort, type PlatformFilters,
@@ -17,7 +20,7 @@ import { ClinicActionsMenu, ClinicStatusActions } from '@/modules/platform/ui/cl
 import { SUBSCRIPTION_STATUSES, SUBSCRIPTION_TONE } from '@/modules/subscriptions/domain';
 import type { ClinicStatus } from '@/modules/tenancy/workspace';
 import { cn } from '@/shared/lib/cn';
-import { formatMoney, formatNumber, formatShortDate } from '@/shared/lib/format';
+import { formatMoney, formatNumber, formatPercent, formatShortDate } from '@/shared/lib/format';
 import { formatPhone } from '@/shared/lib/phone';
 import { Badge, type BadgeTone } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -53,11 +56,12 @@ export default async function PlatformPage({ searchParams }: { searchParams: Pro
   const filters = parsePlatformFilters(await searchParams);
   const narrowed = activeFilterCount(filters);
   const showQueue = narrowed === 0 && filters.page === 1;
-  const [summary, results, queue, plans] = await Promise.all([
+  const [summary, results, queue, plans, kpiResult] = await Promise.all([
     loadPlatformSummary(),
     searchPlatformClinics(filters),
     showQueue ? searchPlatformClinics({ ...NO_FILTERS, attention: 'pending' }, 10) : null,
     loadPlatformPlans(),
+    loadPlatformKpis(),
   ]);
   const header = <PageHeader title={t('platform.title')} description={t('platform.subtitle')} />;
 
@@ -209,6 +213,8 @@ export default async function PlatformPage({ searchParams }: { searchParams: Pro
           description={t('platform.requestsHint', { count: s.openRequests })} href={platformHref(NO_FILTERS, { attention: 'requests' })} />
       </StatGrid>
 
+      {kpiResult.status === 'ok' ? <GrowthFigures k={kpiResult.data} locale={locale} t={t} /> : null}
+
       {waiting.length > 0 ? (
         <Section id="queue" title={t('platform.queueTitle')} description={t('platform.queueHint')}>
           <ul className="grid overflow-hidden rounded-xl border border-warning-line bg-surface shadow-xs">
@@ -342,6 +348,33 @@ export default async function PlatformPage({ searchParams }: { searchParams: Pro
         </div>
       </Section>
     </>
+  );
+}
+
+/**
+ * Growth and revenue figures, from platform_kpis (migration 0040). The formulas are in
+ * src/modules/platform/kpis.ts; a ratio without a base shows "—", never 0 %.
+ */
+function GrowthFigures({ k, locale, t }: { k: PlatformKpiCounts; locale: Locale; t: Translator }) {
+  const churn = churnRate(k);
+  const conversion = trialConversionRate(k);
+  const trend = registrationTrend(k);
+  const dash = '—';
+  return (
+    <StatGrid label={t('platform.kpis.label')}>
+      <StatCard icon={Landmark} tone="accent" label={t('platform.kpis.arr')} value={formatMoney(locale, arrOf(k.mrrMad))} description={t('platform.kpis.arrHint')} />
+      <StatCard icon={UserCheck} label={t('platform.kpis.activeSubscriptions')} value={formatNumber(locale, k.activeSubscriptions)}
+        description={t('platform.kpis.activeSubscriptionsHint')} href={platformHref(NO_FILTERS, { subscription: 'active' })} />
+      <StatCard icon={TrendingDown} tone={churn !== null && churn > 0 ? 'warning' : 'default'} label={t('platform.kpis.churn')}
+        value={churn === null ? dash : formatPercent(locale, churn)}
+        description={churn === null ? t('platform.kpis.noBase') : t('platform.kpis.churnHint', { churned: k.churned30d, base: k.churnBase })} />
+      <StatCard icon={Repeat2} label={t('platform.kpis.conversion')} value={conversion === null ? dash : formatPercent(locale, conversion)}
+        description={conversion === null ? t('platform.kpis.noBase') : t('platform.kpis.conversionHint', { converted: k.trialConverted, cohort: k.trialCohort })} />
+      <StatCard icon={UserPlus} label={t('platform.kpis.registrations')} value={formatNumber(locale, k.newClinics30d)}
+        description={trend === null ? t('platform.kpis.registrationsHint', { previous: k.newClinicsPrev30d })
+          : t('platform.kpis.registrationsTrend', { percent: `${trend > 0 ? '+' : ''}${formatPercent(locale, trend)}`, previous: k.newClinicsPrev30d })} />
+      <StatCard icon={Users} label={t('platform.kpis.users')} value={formatNumber(locale, k.usersTotal)} description={t('platform.kpis.usersHint')} href="/platform/users" />
+    </StatGrid>
   );
 }
 

@@ -1,0 +1,94 @@
+# SmartCabin — Super admin console
+
+Status: 2026-11-26. Covers the platform administration (`/platform`): what exists, what was added in
+migration 0040, what is still missing and why. Rules: no duplicated structure, no bypass of RLS, no
+patient data (MD-18, RBAC §4).
+
+## 1. Architecture audit
+
+Authorization is enforced three times: the layout (`/platform` requires a platform admin with an `aal2`
+session, otherwise redirect to `/mfa` or a forbidden state), the Server Actions, and every database
+function (`private.require_platform_admin()`: a row in `platform_admins` not revoked **and** an MFA
+session). `SUPER_ADMIN` is deliberately not a clinic role: a platform admin has no membership, so RLS
+gives no row of any patient table. Platform functions are `security definer`, return organization data
+and counts, and are not executable by `anon`.
+
+| Requirement | State | Where |
+| --- | --- | --- |
+| Clinics, active, pending, suspended | Done | `platform_summary`, `/platform` |
+| MRR | Done | `platform_summary`, `platform_kpis` |
+| ARR, churn, trial conversion, new registrations, users, active subscriptions | **Added (0040)** | `platform_kpis`, `src/modules/platform/kpis.ts` |
+| Clinic directory, search, filters, pagination, sort | Done | `platform_search_clinics` (0038) |
+| Approval, rejection, suspension (with reason), reactivation, controlled closure | Done | `platform_set_clinic_status` (0037) |
+| Edit a clinic, clinic activity history | Done | `platform_update_clinic`, `platform_clinic_history` (0038) |
+| Plans, prices, limits, trial and grace periods, upgrade requests, expiry | Done | `subscription_*` (0029), `platform_save_plan`, `platform_plan_usage` |
+| Platform user directory | **Added (0040)**, read-only | `platform_search_users`, `/platform/users` |
+| Audit trail view | **Added (0040)** | `platform_audit_search`, `/platform/audit` |
+| Monitoring (database, notification worker, sign-ins) | **Added (0040)**, counts only | `platform_monitoring`, `/platform/monitoring` |
+| Immutable audit | Done (0007): append-only trigger, no `update`/`delete` grant, field names only | `audit_logs` |
+| Payment history, refunds, outstanding payments, revenue reports, CSV/PDF export | **Missing** | needs a table (see §4) |
+| Support tickets, assignment, internal notes | **Missing** | needs tables (see §4) |
+| Role management, account suspension, invitations from the platform | **Not done on purpose** | tenant boundary (see §3) |
+| API error and latency monitoring, security alerts | **Not in the database** | host log drain (see §3) |
+
+Observed gaps, none introduced by this work: refused attempts are not in `audit_logs` (only committed
+changes are), the subscription "payments" are manual and untracked (there is no payment table, the
+`payments` table is the clinics' patient payments), and the user directory has no platform-level
+suspension (suspension is a clinic-membership state managed by the clinic's owner).
+
+## 2. Formulas (`platform_kpis`, 0040)
+
+The database returns raw counts; ratios are computed once in `src/modules/platform/kpis.ts` (tested in
+`kpis.test.ts` and `tests/db/platform-overview.test.ts`). A ratio without a base is "—", never 0 %.
+
+| Figure | Formula |
+| --- | --- |
+| MRR | sum of `monthly_price_mad` of the `active` subscriptions of `active` clinics |
+| ARR | 12 × MRR |
+| Active subscriptions | `active` subscriptions of `active` clinics |
+| Churn (30 days) | paying subscriptions ended or cancelled in the last 30 days ÷ paying subscriptions live at the start of the window. Paying = priced plan and a billing period (a trial never has one) |
+| Trial conversion (90 days) | clinics whose trial ended in the last 90 days and that then had a paid period ÷ clinics whose trial ended in the last 90 days |
+| New registrations | clinics created in the last 30 days, against the 30 days before |
+| Platform users | distinct active clinic members plus non-revoked platform admins; patient portal accounts excluded |
+
+## 3. Security decisions
+
+- **No new table in 0040.** Four read-only `security definer` functions over existing tables.
+- **Audit view.** Restricted to organization entities (the list of `platform_clinic_history`): `clinics`,
+  `clinic_settings`, `clinic_members`, `clinic_invitations`, `clinic_closures`, `doctors`, `services`,
+  `doctor_services`, `doctor_schedules`, `doctor_time_off`, `subscriptions`. Patients, appointments,
+  billing and medical records are never returned; `metadata` is never returned; only field names.
+  The filter values are validated in the database (entity whitelist, action pattern `[a-z_.]*`).
+- **Users.** Names, e-mails, roles, status, last sign-in. Roles and suspension stay with each clinic's
+  owner: the platform does not edit a tenant's team (tenant boundary, least privilege). A platform-level
+  suspension would be a new, audited command and a product decision.
+- **Monitoring.** Counts and ages: database size, connections, notifications sent, failed, late
+  (scheduled more than 15 minutes ago) and retrying, sign-ins over 24 hours. No recipient, no message
+  body, no log line. API errors, latency and security alerts belong to the host's log drain and an
+  alerting tool (structured lines with a request id, `reportError`), not to a table duplicated here.
+- **Tests.** `tests/db/platform-overview.test.ts` (7): admin with MFA only (aal1, owner, receptionist,
+  outsider refused, `anon` cannot execute), KPI counts and formulas, staff directory without patient
+  portal accounts, audit without patient-level entities, append-only for every role, monitoring shape.
+  `tests/e2e/platform-overview.spec.ts`: MFA gate, pages, search, owner refused.
+
+## 4. Implementation plan for what is missing
+
+Each item needs a product or legal decision first; none was started.
+
+1. **Subscription payments and refunds** (Financial management). One table `subscription_payments`
+   (clinic, subscription, amount, method, period covered, status, reference, `refund_of`), written only
+   by platform functions, audited, immutable once posted (a refund is a new negative row, like the
+   clinic invoices). Unblocks payment history, outstanding payments (past-due subscriptions with no
+   payment for the period), monthly and annual comparisons, and a CSV/PDF export through a Route
+   Handler that re-checks the platform admin and MFA. Needs: payment methods, VAT, accountant review.
+2. **Support center.** Tables `support_tickets` and `support_ticket_notes` (priority, status,
+   assignee, requester clinic, internal flag). RLS: a clinic's owner sees its own tickets, platform
+   admins see all tickets but, like everything here, no patient data; tickets must never carry patient
+   data (a warning in the form, a length limit, no attachment in the first version).
+3. **Platform-level account suspension and invitations.** A dedicated audited command
+   (`platform_suspend_user`) acting on `clinic_members.status` across clinics, with a reason, plus the
+   already existing invitation flows surfaced read-only. Decide first who may do it.
+4. **Persistent failure log for refused administrative attempts.** Today a refused call is only in the
+   server logs. A `platform_admin_attempts` append-only table would complete "operation outcome".
+5. **Visual identity.** The requested palette (navy `#102B3D`, background `#F4F7FA`, accent `#16B8A6`)
+   is a design-token change in `src/styles/globals.css`, to be done for the whole app, not only here.

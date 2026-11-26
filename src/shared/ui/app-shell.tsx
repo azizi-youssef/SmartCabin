@@ -10,7 +10,9 @@ import {
   LayoutDashboard,
   ListChecks,
   Menu,
+  Activity,
   Palette,
+  ScrollText,
   ReceiptText,
   Settings,
   Stethoscope,
@@ -46,6 +48,8 @@ const ICONS = {
   analytics: BarChart3,
   subscription: CreditCard,
   plans: CreditCard,
+  audit: ScrollText,
+  monitoring: Activity,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIcon = keyof typeof ICONS;

@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Nothing has been releas
 
 ## [Unreleased]
 
+### Added — Super admin console: growth figures, staff accounts, audit trail, monitoring (2026-11-26)
+
+Migration 0040, read-only, no new table, no RLS change: four `security definer` functions for platform admins with MFA (`platform_kpis`, `platform_search_users`, `platform_audit_search`, `platform_monitoring`), organization data and counts only. `/platform` gains ARR, active subscriptions, churn (30 d), trial conversion (90 d), new registrations and staff accounts (formulas in [SUPER_ADMIN_CONSOLE.md](SUPER_ADMIN_CONSOLE.md)); new pages `/platform/users`, `/platform/audit` and `/platform/monitoring`. 7 database tests, UI tests and an end-to-end spec. Not done, and why (payments and refunds, support tickets, platform-level suspension): see the document's section 4.
+
 ### Changed — Clinic dashboard, second pass: critique of the doctor's view and its fixes (2026-11-25)
 
 A design critique of the page delivered just before (hierarchy, empty states, redundancy, one action meaning two things), then the fixes. No migration, no RLS or permission change; one new read (below).
