@@ -148,3 +148,52 @@ export async function setPlanActive(planId: string, active: boolean): Promise<Ac
   if (!parsed.success) return { ok: false, code: 'VALIDATION_FAILED' };
   return rpc('platform_set_plan_active', { p_plan_id: parsed.data.planId, p_active: parsed.data.active });
 }
+
+const amountText = z.string().trim().regex(/^\d{1,7}([.,]\d{1,2})?$/);
+const paymentMethod = z.enum(['bank_transfer', 'cash', 'cheque', 'card', 'other']);
+
+/**
+ * A payment received from a clinic for its subscription (migration 0041). With `paidUntil`, the paid
+ * period is extended in the same database call, so the record and the access it buys cannot drift.
+ */
+export async function recordSubscriptionPayment(input: {
+  clinicId: string;
+  amount: string;
+  method: string;
+  paidOn: string;
+  reference: string;
+  note: string;
+  paidUntil: string;
+}): Promise<ActionResult> {
+  const parsed = z.object({
+    clinicId: z.uuid(),
+    amount: amountText,
+    method: paymentMethod,
+    paidOn: localDate,
+    reference: z.string().trim().max(80),
+    note: z.string().trim().max(300),
+    paidUntil: localDate.or(z.literal('')),
+  }).safeParse(input);
+  if (!parsed.success) return { ok: false, code: 'VALIDATION_FAILED' };
+  const d = parsed.data;
+  return rpc('platform_record_subscription_payment', {
+    p_clinic_id: d.clinicId,
+    p_amount: d.amount.replace(',', '.'),
+    p_method: d.method,
+    p_paid_on: d.paidOn,
+    p_reference: d.reference || null,
+    p_note: d.note || null,
+    p_paid_until: d.paidUntil || null,
+  });
+}
+
+/** A whole or partial refund of a recorded payment, with a reason (3 to 300 characters). */
+export async function refundSubscriptionPayment(input: { paymentId: string; amount: string; reason: string }): Promise<ActionResult> {
+  const parsed = z.object({ paymentId: z.uuid(), amount: amountText, reason: z.string().trim().min(3).max(300) }).safeParse(input);
+  if (!parsed.success) return { ok: false, code: 'VALIDATION_FAILED' };
+  return rpc('platform_refund_subscription_payment', {
+    p_payment_id: parsed.data.paymentId,
+    p_amount: parsed.data.amount.replace(',', '.'),
+    p_reason: parsed.data.reason,
+  });
+}

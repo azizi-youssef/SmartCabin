@@ -63,6 +63,7 @@ export const AUDIT_ACTORS = ['platform_admin', 'user', 'system'] as const;
 export const AUDIT_ENTITIES = [
   'clinics', 'clinic_settings', 'clinic_members', 'clinic_invitations', 'clinic_closures',
   'doctors', 'services', 'doctor_services', 'doctor_schedules', 'doctor_time_off', 'subscriptions',
+  'subscription_payments',
 ] as const;
 export interface AuditFilters {
   actor: (typeof AUDIT_ACTORS)[number] | null;

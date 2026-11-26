@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Nothing has been releas
 
 ## [Unreleased]
 
+### Added — Subscription payments and refunds (2026-11-26)
+
+Migration 0041: `subscription_payments`, append-only, audited without amounts, readable by the clinic's own `subscription.view` roles; five platform functions (record, refund, search, month and year comparison, revenue by month) for platform admins with MFA; the audit view lists the new entity. New page `/platform/finance` (figures, 12-month bars, list with filters, record and refund dialogs) and `GET /api/platform/payments` (CSV, same filters). 10 database tests, UI tests and an end-to-end spec. PDF export, VAT and invoices to clinics are not done: [SUPER_ADMIN_CONSOLE.md](SUPER_ADMIN_CONSOLE.md) §5.
+
 ### Added — Super admin console: growth figures, staff accounts, audit trail, monitoring (2026-11-26)
 
 Migration 0040, read-only, no new table, no RLS change: four `security definer` functions for platform admins with MFA (`platform_kpis`, `platform_search_users`, `platform_audit_search`, `platform_monitoring`), organization data and counts only. `/platform` gains ARR, active subscriptions, churn (30 d), trial conversion (90 d), new registrations and staff accounts (formulas in [SUPER_ADMIN_CONSOLE.md](SUPER_ADMIN_CONSOLE.md)); new pages `/platform/users`, `/platform/audit` and `/platform/monitoring`. 7 database tests, UI tests and an end-to-end spec. Not done, and why (payments and refunds, support tickets, platform-level suspension): see the document's section 4.

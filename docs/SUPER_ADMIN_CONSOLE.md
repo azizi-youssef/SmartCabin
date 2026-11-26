@@ -26,7 +26,8 @@ and counts, and are not executable by `anon`.
 | Audit trail view | **Added (0040)** | `platform_audit_search`, `/platform/audit` |
 | Monitoring (database, notification worker, sign-ins) | **Added (0040)**, counts only | `platform_monitoring`, `/platform/monitoring` |
 | Immutable audit | Done (0007): append-only trigger, no `update`/`delete` grant, field names only | `audit_logs` |
-| Payment history, refunds, outstanding payments, revenue reports, CSV/PDF export | **Missing** | needs a table (see §4) |
+| Payment history, refunds, outstanding payments, month and year comparisons, CSV export | **Added (0041)** | `subscription_payments`, `platform_*_subscription_payment`, `platform_finance_summary`, `/platform/finance`, `/api/platform/payments` |
+| PDF export | **Not done** | the finance page prints from the browser; a generated PDF needs a layout and the accountant's legal mentions |
 | Support tickets, assignment, internal notes | **Missing** | needs tables (see §4) |
 | Role management, account suspension, invitations from the platform | **Not done on purpose** | tenant boundary (see §3) |
 | API error and latency monitoring, security alerts | **Not in the database** | host log drain (see §3) |
@@ -73,14 +74,9 @@ The database returns raw counts; ratios are computed once in `src/modules/platfo
 
 ## 4. Implementation plan for what is missing
 
-Each item needs a product or legal decision first; none was started.
+Each item needs a product or legal decision first.
 
-1. **Subscription payments and refunds** (Financial management). One table `subscription_payments`
-   (clinic, subscription, amount, method, period covered, status, reference, `refund_of`), written only
-   by platform functions, audited, immutable once posted (a refund is a new negative row, like the
-   clinic invoices). Unblocks payment history, outstanding payments (past-due subscriptions with no
-   payment for the period), monthly and annual comparisons, and a CSV/PDF export through a Route
-   Handler that re-checks the platform admin and MFA. Needs: payment methods, VAT, accountant review.
+1. ~~Subscription payments and refunds~~ — done in 0041, see §5.
 2. **Support center.** Tables `support_tickets` and `support_ticket_notes` (priority, status,
    assignee, requester clinic, internal flag). RLS: a clinic's owner sees its own tickets, platform
    admins see all tickets but, like everything here, no patient data; tickets must never carry patient
@@ -92,3 +88,36 @@ Each item needs a product or legal decision first; none was started.
    server logs. A `platform_admin_attempts` append-only table would complete "operation outcome".
 5. **Visual identity.** The requested palette (navy `#102B3D`, background `#F4F7FA`, accent `#16B8A6`)
    is a design-token change in `src/styles/globals.css`, to be done for the whole app, not only here.
+
+## 5. Subscription payments and refunds (migration 0041)
+
+One table, `subscription_payments` (not the clinics' patient `payments`): clinic, subscription, `kind`
+(`payment` | `refund`), amount, method (`bank_transfer`, `cash`, `cheque`, `card`, `other`), a free
+`reference`, `paid_on`, `refund_of`, a note and who recorded it. No card or account number is stored.
+
+- **Append-only for every role.** A trigger refuses `update` and `delete` (also for the database
+  owner); `authenticated` has `select` only. A mistake is corrected by a refund and a new payment,
+  like the clinics' invoices. Rows are in the audit trail (`subscription_payments.insert`, field names,
+  never amounts).
+- **Record.** `platform_record_subscription_payment`: amount 0.01 to 1,000,000, a date not in the
+  future and at most two years old, a reference unique per clinic (case-insensitive, `DUPLICATE`).
+  With `p_paid_until` the paid period is extended in the same transaction through the existing
+  `platform_mark_subscription_paid`, so the record and the access it buys cannot drift apart.
+- **Refund.** `platform_refund_subscription_payment`: whole or partial, with a 3 to 300 character reason,
+  never more than what is left (`REFUND_EXCEEDS_PAYMENT`), never a refund of a refund. The payment row
+  is locked, so two concurrent refunds cannot exceed it.
+- **Reads.** The clinic's owner, admin and accountant (`subscription.view`) read their own clinic's
+  payments (RLS); the platform reads through `platform_search_subscription_payments`.
+- **Comparisons** (`platform_finance_summary`, `platform_revenue_by_month`): net = payments - refunds by
+  `paid_on` (Africa/Casablanca). This month against last month; year to date against the same calendar
+  span last year (1 January to today's date). "Outstanding" = clinics not closed with a `past_due`
+  subscription, and the monthly price they owe (same measure as `platform_summary`).
+- **CSV** (`GET /api/platform/payments`, same filters as the page, up to 10,000 rows, UTF-8 with BOM):
+  no authorization of its own, every row comes through the platform functions, so an anonymous call or
+  a clinic owner gets 403. Cells starting with `=`, `+`, `-` or `@` are neutralized (formula injection).
+- **Tests.** `tests/db/subscription-payments.test.ts` (10), `finance-filters.test.ts`,
+  `tests/e2e/platform-finance.spec.ts` (record, duplicate reference, partial refund, refusal of an
+  over-refund, CSV, 403).
+- **Known limits.** The "record a payment" form lists up to 100 clinics (active or suspended) by name;
+  a larger fleet needs a search field. Amounts are in MAD only. VAT, invoices to clinics and PDF
+  receipts are not generated: they need an accountant's decision (BR-F-09) before commercial use.
