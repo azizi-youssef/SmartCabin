@@ -82,6 +82,8 @@ test('the platform admin needs MFA, then sees figures, accounts, audit trail and
 
 test('a clinic owner cannot reach the platform pages', async ({ page }) => {
   await signIn(page, 'owner.riad@example.test');
+  // Sign-in is done when the owner is sent to the MFA page; only then is the session there to be refused.
+  await expect(page).toHaveURL(/\/fr\/mfa$/);
   for (const path of ['users', 'audit', 'monitoring']) {
     await page.goto(`/fr/platform/${path}`);
     await expect(page.getByText('Réservé aux administrateurs de la plateforme', { exact: false }).first()).toBeVisible();

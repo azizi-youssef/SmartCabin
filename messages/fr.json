@@ -25,7 +25,9 @@
     "notProvided": "—",
     "estimate": "Estimation",
     "save": "Enregistrer",
-    "clearSearch": "Effacer la recherche"
+    "clearSearch": "Effacer la recherche",
+    "darkMode": "Passer en mode sombre",
+    "lightMode": "Passer en mode clair"
   },
   "nav": {
     "operations": "Activité",

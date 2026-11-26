@@ -25,7 +25,9 @@
     "notProvided": "—",
     "estimate": "تقدير",
     "save": "حفظ",
-    "clearSearch": "مسح البحث"
+    "clearSearch": "مسح البحث",
+    "darkMode": "التبديل إلى الوضع الداكن",
+    "lightMode": "التبديل إلى الوضع الفاتح"
   },
   "nav": {
     "operations": "النشاط",
